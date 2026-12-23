@@ -1,6 +1,7 @@
 const express = require("express");
 const { query } = require("../config/db");
 const { authenticateToken } = require("../middleware/authMiddleware");
+const { normalizePaymentStatus } = require("../models/payment.model");
 
 const router = express.Router();
 
@@ -212,12 +213,20 @@ router.get("/orders", authenticateToken, async (req, res) => {
     const userId = req.user.userId;
 
     const ordersRes = await query(
-      `SELECT id, order_number, total_amount, subtotal, delivery_fee, discount_amount, promo_code,
-              status, order_status, payment_method, payment_status, shipping_address,
-              customer_notes, created_at, updated_at
-       FROM orders
-       WHERE user_id = $1
-       ORDER BY created_at DESC`,
+      `SELECT o.id, o.order_number, o.total_amount, o.subtotal, o.delivery_fee, o.discount_amount, o.promo_code,
+              o.status, o.order_status, o.payment_method, o.payment_status, o.shipping_address,
+              o.customer_notes, o.created_at, o.updated_at,
+              lp.razorpay_order_id, lp.razorpay_payment_id, lp.failure_reason
+       FROM orders o
+       LEFT JOIN LATERAL (
+         SELECT razorpay_order_id, razorpay_payment_id, failure_reason
+         FROM payments p
+         WHERE p.order_id = o.id
+         ORDER BY p.created_at DESC, p.id DESC
+         LIMIT 1
+       ) lp ON TRUE
+       WHERE o.user_id = $1
+       ORDER BY o.created_at DESC`,
       [userId],
     );
 
@@ -264,8 +273,11 @@ router.get("/orders", authenticateToken, async (req, res) => {
         isCurrent,
         paymentMethod: order.payment_method || "COD",
         payment_method: order.payment_method || "COD",
-        paymentStatus: order.payment_status || "Pending",
-        payment_status: order.payment_status || "Pending",
+        paymentStatus: normalizePaymentStatus(order.payment_status),
+        payment_status: normalizePaymentStatus(order.payment_status),
+        razorpayOrderId: order.razorpay_order_id || null,
+        razorpayPaymentId: order.razorpay_payment_id || null,
+        paymentFailureReason: order.failure_reason || null,
         shippingAddress: shippingAddressObj,
         shipping_address: order.shipping_address,
         customerNotes: order.customer_notes,

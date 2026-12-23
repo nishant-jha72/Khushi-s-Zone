@@ -1,12 +1,14 @@
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
+dotenv.config();
+
 const { initializeDatabase } = require("./config/db");
+const { validateRazorpayConfig } = require("./config/razorpay");
 const salesReport =
   require("./services/dailySalesData").startDailySalesReportJob();
 const newsletterCron =
   require("./services/dailySalesData").initNewsletterCron();
-dotenv.config();
 
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -18,12 +20,29 @@ const productRoutes = require("./routes/productRoutes");
 const productMediaRoutes = require("./routes/productMedia.routes");
 const promoRoutes = require("./routes/promoRoutes");
 const adminPromoRoutes = require("./routes/adminPromoRoutes");
+const reviewRoutes = require("./routes/reviewRoutes");
+const productEventRoutes = require("./routes/productEventRoutes");
+const supplierRoutes = require("./routes/supplierRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
 // Middleware
 app.use(cors());
+
+// Preserve raw body for Razorpay webhook signature verification BEFORE express.json() parses it
+app.use(
+  "/api/payments/webhook",
+  express.raw({ type: "application/json", limit: "2mb" }),
+  (req, res, next) => {
+    if (Buffer.isBuffer(req.body)) {
+      req.rawBody = req.body;
+    }
+    next();
+  }
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -37,6 +56,10 @@ app.use("/api", productRoutes);
 app.use("/api", productMediaRoutes);
 app.use("/api/promo", promoRoutes);
 app.use("/api/admin/promo", adminPromoRoutes);
+app.use("/api", reviewRoutes);
+app.use("/api", productEventRoutes);
+app.use("/api", supplierRoutes);
+app.use("/api", paymentRoutes);
 
 // Global Error Handler
 app.use((err, req, res, next) => {
@@ -45,7 +68,12 @@ app.use((err, req, res, next) => {
 });
 
 // Start Server & Initialize Database
-app.listen(PORT, async () => {
-  console.log(`🚀 Server listening on http://localhost:${PORT}`);
-  await initializeDatabase();
-});
+if (require.main === module) {
+  app.listen(PORT, async () => {
+    console.log(`🚀 Server listening on http://localhost:${PORT}`);
+    validateRazorpayConfig();
+    await initializeDatabase();
+  });
+}
+
+module.exports = app;

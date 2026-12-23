@@ -559,6 +559,26 @@ async function getLatestProducts(req, res) {
   }
 }
 
+async function getColors(req, res) {
+  try {
+    const colors = await itemModel.getAllColors();
+    res.json({ success: true, colors });
+  } catch (error) {
+    console.error("Error fetching colors:", error);
+    res.status(500).json({ success: false, message: "Failed to fetch colors" });
+  }
+}
+
+async function getSizes(req, res) {
+  try {
+    const sizes = await itemModel.getAllSizes();
+    res.json({ success: true, sizes });
+  } catch (error) {
+    console.error("Error fetching sizes:", error);
+    res.status(500).json({ success: false, message: "Failed to fetch sizes" });
+  }
+}
+
 module.exports = {
   listProducts,
   getProduct,
@@ -571,4 +591,6 @@ module.exports = {
   getVariants,
   upsertVariant,
   setVariantStatus,
+  getColors,
+  getSizes,
 };

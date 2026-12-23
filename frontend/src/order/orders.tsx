@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useNavigate, Link } from "react-router-dom";
 import { getUserOrdersApi } from "../services/api";
+import { getPaymentStatusMeta } from "../services/paymentApi";
 import { useAuth } from "../context/AuthContext";
 import { useLayout } from "../components/layout/useLayout";
 
@@ -54,6 +55,9 @@ interface Order {
   payment_method?: string;
   paymentStatus?: string;
   payment_status?: string;
+  razorpayOrderId?: string | null;
+  razorpayPaymentId?: string | null;
+  paymentFailureReason?: string | null;
   items?: OrderItem[];
   shippingAddress?: ShippingAddress | string;
   shipping_address?: ShippingAddress | string;
@@ -433,8 +437,32 @@ export default function OrdersPage() {
                       <p className="text-xs font-medium text-[#4A2925] line-clamp-2">
                         {formatShippingAddress(order.shippingAddress || order.shipping_address)}
                       </p>
-                      <p className="text-[10px] text-[#8C7A6B]">
-                        Payment: <span className="font-semibold text-[#4A2925]">{order.paymentMethod || order.payment_method || "COD"}</span>
+                      <p className="text-[10px] text-[#8C7A6B] flex flex-wrap items-center gap-1.5 pt-1">
+                        <span>
+                          Payment:{" "}
+                          <span className="font-semibold text-[#4A2925]">
+                            {(order.paymentMethod || order.payment_method || "COD").toUpperCase() === "RAZORPAY"
+                              ? "Razorpay Online"
+                              : order.paymentMethod || order.payment_method || "COD"}
+                          </span>
+                        </span>
+                        {(() => {
+                          const meta = getPaymentStatusMeta(
+                            order.paymentStatus || order.payment_status
+                          );
+                          return (
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${meta.badgeClass}`}
+                            >
+                              {meta.label}
+                            </span>
+                          );
+                        })()}
+                        {order.razorpayPaymentId && (
+                          <span className="font-mono text-[9px] text-[#8C7A6B]">
+                            ({order.razorpayPaymentId})
+                          </span>
+                        )}
                       </p>
                     </div>
 
@@ -448,13 +476,37 @@ export default function OrdersPage() {
                         </p>
                       </div>
 
-                      <Link
-                        to={`/track?orderId=${encodeURIComponent(orderId)}`}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#4A2925] text-white rounded-full text-[11px] font-bold hover:bg-[#3D211E] transition shadow-xs cursor-pointer"
-                      >
-                        <span>Track Order</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(order.paymentMethod || order.payment_method || "").toUpperCase() === "RAZORPAY" &&
+                          ["PENDING", "CREATED", "FAILED"].includes(
+                            getPaymentStatusMeta(order.paymentStatus || order.payment_status).normalized
+                          ) &&
+                          !["cancelled", "delivered", "returned"].includes(
+                            (order.status || order.order_status || "").toLowerCase()
+                          ) && (
+                            <Link
+                              to={`/payment-failed/${order.id}`}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-red-600 text-white rounded-full text-[11px] font-bold hover:bg-red-700 transition shadow-xs cursor-pointer"
+                            >
+                              <span>Pay Now</span>
+                            </Link>
+                          )}
+
+                        <Link
+                          to={`/order-confirmation/${order.id}`}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#EDE5D5] text-[#4A2925] rounded-full text-[11px] font-bold hover:border-[#4A2925] transition cursor-pointer"
+                        >
+                          <span>Details</span>
+                        </Link>
+
+                        <Link
+                          to={`/track?orderId=${encodeURIComponent(orderId)}`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#4A2925] text-white rounded-full text-[11px] font-bold hover:bg-[#3D211E] transition shadow-xs cursor-pointer"
+                        >
+                          <span>Track Order</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 </div>

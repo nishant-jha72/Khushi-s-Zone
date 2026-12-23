@@ -9,6 +9,7 @@ import {
 import { ProductTable, type ProductItem } from "../../components/admin/ProductTable";
 import { AddEditProductForm } from "../../components/admin/AddEditProductForm";
 import { PromoManagement } from "../../components/admin/PromoManagement";
+import { OrdersManagement } from "../../components/admin/OrdersManagement";
 
 interface AdminPageProps {
   onBackToHome?: () => void;
@@ -18,7 +19,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToHome }) => {
   const navigate = useNavigate();
   const handleBack = onBackToHome || (() => navigate("/"));
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<"products" | "add_product" | "promos">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "add_product" | "promos" | "orders">("products");
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
@@ -201,6 +202,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToHome }) => {
             >
               🎟️ Promo Codes
             </button>
+            <button
+              onClick={() => {
+                setEditingProduct(null);
+                setActiveTab("orders");
+              }}
+              className={`px-4 py-2 text-sm font-semibold rounded-lg transition ${
+                activeTab === "orders"
+                  ? "bg-emerald-700 text-white"
+                  : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
+              }`}
+            >
+              💳 Orders &amp; Payments
+            </button>
           </div>
         </div>
 
@@ -222,8 +236,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToHome }) => {
               setActiveTab("products");
             }}
           />
-        ) : (
+        ) : activeTab === "promos" ? (
           <PromoManagement />
+        ) : (
+          <OrdersManagement />
         )}
       </div>
     </div>

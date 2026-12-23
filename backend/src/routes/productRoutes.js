@@ -14,6 +14,8 @@ const productController = require("../controllers/product.controller");
 const router = express.Router();
 
 router.get("/products/latest", productController.getLatestProducts);
+router.get("/colors", productController.getColors);
+router.get("/sizes", productController.getSizes);
 /**
  * @route   GET /api/categories
  * @desc    Fetch categories from database

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { getOrdersApi } from "../services/api";
+import { getPaymentStatusMeta } from "../services/paymentApi";
 import AddressList from "../components/address/AddressList";
 import { useLayout } from "../components/layout/useLayout";
 
@@ -555,15 +556,16 @@ export default function MyAccountPage({
                           <p className="text-xs font-semibold text-[#4A2925]">
                             {order.paymentMethod}
                           </p>
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                              order.paymentStatus === "Paid"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {order.paymentStatus}
-                          </span>
+                          {(() => {
+                            const meta = getPaymentStatusMeta(order.paymentStatus);
+                            return (
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${meta.badgeClass}`}
+                              >
+                                {meta.label}
+                              </span>
+                            );
+                          })()}
                         </div>
                         <p className="w-full sm:w-auto text-sm font-bold text-[#4A2925]">
                           ₹ {Number(order.totalAmount).toLocaleString("en-IN")}

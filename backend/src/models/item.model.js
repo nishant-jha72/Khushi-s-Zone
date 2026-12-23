@@ -20,6 +20,7 @@ function formatProductRow(row) {
   return {
     id: row.id,
     name: row.name,
+    slug: row.slug || null,
     description: row.description,
     price: parseFloat(row.price),
     originalPrice: row.original_price ? parseFloat(row.original_price) : null,
@@ -30,9 +31,11 @@ function formatProductRow(row) {
     isBestseller: row.is_bestseller || false,
     sku: row.sku || null,
     brand: row.brand || null,
+    brandName: row.brand_name || row.brand || null,
     material: row.material || null,
     careInstructions: row.care_instructions || null,
     isActive: row.is_active !== false,
+    status: row.status || (row.is_active !== false ? "active" : "draft"),
     stockStatus: row.stock_status || "in_stock",
     category: {
       id: row.category_id,
@@ -92,6 +95,7 @@ async function listActiveItems({
     SELECT
       i.id,
       i.name,
+      i.slug,
       i.description,
       i.price,
       i.original_price,
@@ -102,9 +106,11 @@ async function listActiveItems({
       i.is_bestseller,
       i.sku,
       i.brand,
+      i.brand_name,
       i.material,
       i.care_instructions,
       i.is_active,
+      i.status,
       i.stock_status,
       i.created_at,
       i.updated_at,
@@ -149,10 +155,10 @@ async function listActiveItems({
 async function getItemById(id) {
   // 1. Base product row
   const productRes = await query(
-    `SELECT i.id, i.name, i.description, i.price, i.original_price,
+    `SELECT i.id, i.name, i.slug, i.description, i.price, i.original_price,
             i.sizes, i.type, i.image_url, i.rating, i.is_bestseller,
-            i.sku, i.brand, i.material, i.care_instructions,
-            i.is_active, i.stock_status, i.created_at, i.updated_at,
+            i.sku, i.brand, i.brand_name, i.material, i.care_instructions,
+            i.is_active, i.status, i.stock_status, i.created_at, i.updated_at,
             c.id AS category_id, c.name AS category_name, c.slug AS category_slug
      FROM items i
      LEFT JOIN categories c ON i.category_id = c.id
@@ -185,25 +191,64 @@ async function getItemById(id) {
   );
   product.colors = colorsRes.rows;
 
-  // 4. Variants with their color info
-  const variantsRes = await query(
-    `SELECT iv.id, iv.item_id AS "itemId", iv.color_id AS "colorId",
-            ic.color_name AS "colorName", ic.hex_code AS "hexCode",
-            iv.size, iv.sku, iv.price, iv.original_price AS "originalPrice",
-            iv.stock_quantity AS "stockQuantity", iv.supplier_sku AS "supplierSku",
-            iv.is_active AS "isActive"
-     FROM item_variants iv
-     LEFT JOIN item_colors ic ON iv.color_id = ic.id
-     WHERE iv.item_id = $1
-     ORDER BY iv.color_id ASC NULLS LAST, iv.size ASC`,
+  // 4. Variants with their color info (check product_variants first, fallback to item_variants)
+  const pvRes = await query(
+    `SELECT pv.id, pv.product_id AS "itemId", pv.product_id AS "productId",
+            pv.color_id AS "colorId", c.name AS "colorName", c.hex_code AS "hexCode",
+            pv.size_id AS "sizeId", COALESCE(s.name, 'M') AS size,
+            pv.sku, pv.selling_price AS price, NULL AS "originalPrice",
+            pv.stock_quantity AS "stockQuantity", NULL AS "supplierSku",
+            pv.active AS "isActive"
+     FROM product_variants pv
+     LEFT JOIN colors c ON pv.color_id = c.id
+     LEFT JOIN sizes s ON pv.size_id = s.id
+     WHERE pv.product_id = $1
+     ORDER BY pv.color_id ASC NULLS LAST, s.display_order ASC`,
     [id],
   );
 
-  const variants = variantsRes.rows.map((v) => ({
-    ...v,
-    price: v.price ? parseFloat(v.price) : null,
-    originalPrice: v.originalPrice ? parseFloat(v.originalPrice) : null,
-  }));
+  let variants;
+  if (pvRes.rows.length > 0) {
+    variants = pvRes.rows.map((v) => ({
+      ...v,
+      price: v.price ? parseFloat(v.price) : null,
+      originalPrice: null,
+    }));
+
+    if (product.colors.length === 0) {
+      const derivedColors = [];
+      const seen = new Set();
+      for (const v of variants) {
+        if (v.colorId && !seen.has(v.colorId)) {
+          seen.add(v.colorId);
+          derivedColors.push({
+            id: v.colorId,
+            colorName: v.colorName || "Default",
+            hexCode: v.hexCode || null,
+          });
+        }
+      }
+      product.colors = derivedColors;
+    }
+  } else {
+    const variantsRes = await query(
+      `SELECT iv.id, iv.item_id AS "itemId", iv.color_id AS "colorId",
+              ic.color_name AS "colorName", ic.hex_code AS "hexCode",
+              iv.size, iv.sku, iv.price, iv.original_price AS "originalPrice",
+              iv.stock_quantity AS "stockQuantity", iv.supplier_sku AS "supplierSku",
+              iv.is_active AS "isActive"
+       FROM item_variants iv
+       LEFT JOIN item_colors ic ON iv.color_id = ic.id
+       WHERE iv.item_id = $1
+       ORDER BY iv.color_id ASC NULLS LAST, iv.size ASC`,
+      [id],
+    );
+    variants = variantsRes.rows.map((v) => ({
+      ...v,
+      price: v.price ? parseFloat(v.price) : null,
+      originalPrice: v.originalPrice ? parseFloat(v.originalPrice) : null,
+    }));
+  }
   product.variants = variants;
 
   // 5. Derive available sizes from active variants (union with legacy sizes)
@@ -455,6 +500,29 @@ async function upsertVariant({
  * Get all variants for a product with color info.
  */
 async function getVariants(itemId) {
+  const pvRes = await query(
+    `SELECT pv.id, pv.product_id AS "itemId", pv.product_id AS "productId",
+            pv.color_id AS "colorId", c.name AS "colorName", c.hex_code AS "hexCode",
+            pv.size_id AS "sizeId", COALESCE(s.name, 'M') AS size,
+            pv.sku, pv.selling_price AS price, NULL AS "originalPrice",
+            pv.stock_quantity AS "stockQuantity", NULL AS "supplierSku",
+            pv.active AS "isActive", pv.updated_at AS "updatedAt"
+     FROM product_variants pv
+     LEFT JOIN colors c ON pv.color_id = c.id
+     LEFT JOIN sizes s ON pv.size_id = s.id
+     WHERE pv.product_id = $1
+     ORDER BY pv.color_id ASC NULLS LAST, s.display_order ASC`,
+    [itemId],
+  );
+
+  if (pvRes.rows.length > 0) {
+    return pvRes.rows.map((v) => ({
+      ...v,
+      price: v.price ? parseFloat(v.price) : null,
+      originalPrice: null,
+    }));
+  }
+
   const result = await query(
     `SELECT iv.id, iv.item_id AS "itemId", iv.color_id AS "colorId",
             ic.color_name AS "colorName", ic.hex_code AS "hexCode",
@@ -472,6 +540,20 @@ async function getVariants(itemId) {
     price: v.price ? parseFloat(v.price) : null,
     originalPrice: v.originalPrice ? parseFloat(v.originalPrice) : null,
   }));
+}
+
+async function getAllColors() {
+  const result = await query(
+    `SELECT id, name, hex_code AS "hexCode" FROM colors ORDER BY name ASC`
+  );
+  return result.rows;
+}
+
+async function getAllSizes() {
+  const result = await query(
+    `SELECT id, name, display_order AS "displayOrder" FROM sizes ORDER BY display_order ASC, name ASC`
+  );
+  return result.rows;
 }
 
 /**
@@ -585,6 +667,9 @@ module.exports = {
   upsertColor,
   getColors,
   deleteColor,
+  getAllColors,
+  // Sizes
+  getAllSizes,
   // Variants
   upsertVariant,
   getVariants,

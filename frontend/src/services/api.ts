@@ -5,6 +5,9 @@ export interface Product {
   id: string;
   itemId?: number;
   name: string;
+  slug?: string;
+  brandName?: string;
+  status?: string;
   category: string;
   price: number;
   originalPrice?: number;
@@ -316,4 +319,33 @@ export async function getAvailablePromosApi(): Promise<{
   promos: PromoCode[];
 }> {
   return apiFetch("/promo/available");
+}
+
+// ─── Reviews & Ratings ────────────────────────────────────────────────────────
+export async function getProductReviewsApi(productId: string | number, page = 1) {
+  return apiFetch(`/products/${productId}/reviews?page=${page}`);
+}
+
+export async function submitProductReviewApi(
+  productId: string | number,
+  rating: number,
+  reviewText: string,
+  orderItemId?: number,
+) {
+  return apiFetch(`/products/${productId}/reviews`, {
+    method: "POST",
+    body: JSON.stringify({ rating, reviewText, orderItemId }),
+  });
+}
+
+// ─── Product Funnel Analytics ──────────────────────────────────────────────────
+export async function trackProductEventApi(
+  productId: string | number,
+  eventType: string,
+  sessionId?: string,
+) {
+  return apiFetch("/events", {
+    method: "POST",
+    body: JSON.stringify({ productId, eventType, sessionId }),
+  });
 }

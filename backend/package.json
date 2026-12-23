@@ -6,7 +6,8 @@
   "type": "commonjs",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node --watch src/server.js"
+    "dev": "node --watch src/server.js",
+    "test:payments": "node --test tests/payment.integration.test.js"
   },
   "dependencies": {
     "@upstash/redis": "^1.40.0",
@@ -21,6 +22,7 @@
     "node-cron": "^4.6.0",
     "nodemailer": "^6.9.13",
     "pg": "^8.11.5",
+    "razorpay": "^2.9.8",
     "redis": "^6.3.0",
     "streamifier": "^0.1.1"
   },

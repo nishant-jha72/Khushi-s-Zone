@@ -216,3 +216,81 @@ export async function deletePromoAdminApi(id: number) {
     method: "DELETE",
   });
 }
+
+// ─── Global Lookups & Suppliers (PDF Blueprint) ──────────────────────────────
+
+export async function getColorsApi() {
+  return adminFetch("/colors");
+}
+
+export async function getSizesApi() {
+  return adminFetch("/sizes");
+}
+
+export async function getSuppliersApi() {
+  return adminFetch("/suppliers");
+}
+
+export async function createSupplierApi(data: {
+  name: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  status?: string;
+}) {
+  return adminFetch("/suppliers", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function getFunnelAnalyticsApi(startDate?: string, endDate?: string, productId?: number) {
+  const params = new URLSearchParams();
+  if (startDate) params.append("startDate", startDate);
+  if (endDate) params.append("endDate", endDate);
+  if (productId) params.append("productId", productId.toString());
+  return adminFetch(`/admin/events/funnel?${params.toString()}`);
+}
+
+// ─── Orders & Payments Management ────────────────────────────────────────────
+
+export interface AdminOrder {
+  id: number;
+  orderNumber: string;
+  userId: number;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  totalAmount: number;
+  subtotal: number;
+  discountAmount: number;
+  promoCode: string | null;
+  currency: string;
+  orderStatus: string;
+  paymentMethod: string;
+  paymentStatus: string;
+  razorpayOrderId: string | null;
+  razorpayPaymentId: string | null;
+  paymentFailureReason: string | null;
+  refundedAmountPaise: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getAllOrdersAdminApi(limit = 100): Promise<{
+  success: boolean;
+  orders: AdminOrder[];
+  total: number;
+}> {
+  return adminFetch(`/orders/admin/all?limit=${limit}`);
+}
+
+export async function updateOrderStatusAdminApi(
+  orderId: number,
+  status: string,
+  notes?: string
+) {
+  return adminFetch(`/orders/admin/orders/${orderId}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status, notes }),
+  });
+}

@@ -17,6 +17,8 @@ import { AdminPage } from "./pages/admin/AdminPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import CheckoutPage from "./components/checkout/CheckoutPage";
 import OrdersPage from "./order/orders";
+import OrderConfirmationPage from "./pages/OrderConfirmationPage";
+import PaymentFailedPage from "./pages/PaymentFailedPage";
 import SearchResultPage from "./components/products/SearchResultPage";
 
 function AppContent() {
@@ -43,6 +45,8 @@ function AppContent() {
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/account" element={<MyAccountPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/order-confirmation/:orderId" element={<OrderConfirmationPage />} />
+          <Route path="/payment-failed/:orderId" element={<PaymentFailedPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route
             path="/search"
