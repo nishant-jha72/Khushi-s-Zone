@@ -3,7 +3,7 @@ const cors = require("cors");
 const dotenv = require("dotenv");
 dotenv.config();
 
-const { initializeDatabase } = require("./config/db");
+const { initializeDatabase, closeDatabase } = require("./config/db");
 const { validateRazorpayConfig } = require("./config/razorpay");
 const salesReport =
   require("./services/dailySalesData").startDailySalesReportJob();
@@ -69,11 +69,27 @@ app.use((err, req, res, next) => {
 
 // Start Server & Initialize Database
 if (require.main === module) {
-  app.listen(PORT, async () => {
+  const server = app.listen(PORT, async () => {
     console.log(`🚀 Server listening on http://localhost:${PORT}`);
     validateRazorpayConfig();
     await initializeDatabase();
   });
+
+  // Graceful shutdown for Render / container restarts
+  const shutdown = async (signal) => {
+    console.log(`\n${signal} received. Shutting down gracefully...`);
+    server.close(async () => {
+      await closeDatabase();
+      process.exit(0);
+    });
+    setTimeout(() => {
+      console.error("Forced shutdown after timeout.");
+      process.exit(1);
+    }, 10000).unref();
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
 module.exports = app;
