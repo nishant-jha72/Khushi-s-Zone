@@ -55,7 +55,7 @@ function validateRazorpayConfig() {
 
   if (missing.length > 0) {
     console.warn(
-      `⚠️ Razorpay config incomplete. Missing env var(s): ${missing.join(", ")}. Online payments/webhooks requiring these variables will be unavailable until configured.`
+      `⚠️ Razorpay config incomplete. Missing env var(s): ${missing.join(", ")}. Online payments/webhooks requiring these variables will be unavailable until configured.`,
     );
     return { valid: false, mode: getRazorpayMode(), missing };
   }
@@ -63,7 +63,7 @@ function validateRazorpayConfig() {
   const mode = getRazorpayMode();
   if (mode === "unknown") {
     console.warn(
-      "⚠️ RAZORPAY_KEY_ID does not start with 'rzp_test_' or 'rzp_live_'. Verify your Razorpay credentials."
+      "⚠️ RAZORPAY_KEY_ID does not start with 'rzp_test_' or 'rzp_live_'. Verify your Razorpay credentials.",
     );
   } else {
     console.log(`💳 Razorpay SDK configured (${mode.toUpperCase()} mode).`);
@@ -82,7 +82,7 @@ function getRazorpayInstance() {
 
   if (!keyId || !keySecret) {
     const err = new Error(
-      "Razorpay payment gateway is not configured on the server."
+      "Razorpay payment gateway is not configured on the server.",
     );
     err.statusCode = 503;
     err.code = "RAZORPAY_NOT_CONFIGURED";
