@@ -9,6 +9,7 @@ import ScrollToTop from "./components/layout/ScrollToTop";
 import Layout from "./components/layout/Layout";
 import HomePage from "./pages/HomePage";
 import CategoryPage from "./pages/CategoryPage";
+import CategoriesPage from "./pages/CategoriesPage";
 import ProductDetailsPage from "./pages/ProductDetailsPage";
 import TrackOrderPage from "./pages/TrackOrderPage";
 import ContactPage from "./pages/ContactPage";
@@ -31,11 +32,9 @@ function AppContent() {
         {/* Main Customer Layout with persistent Header, Footer, and Drawers */}
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/category" element={<CategoriesPage />} />
           <Route path="/category/:slug" element={<CategoryPage />} />
-          <Route
-            path="/category"
-            element={<Navigate to="/category/dresses" replace />}
-          />
           <Route
             path="/shop"
             element={<Navigate to="/category/dresses" replace />}

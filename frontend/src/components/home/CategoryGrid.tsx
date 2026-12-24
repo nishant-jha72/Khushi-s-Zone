@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, LayoutGrid, Sparkles } from "lucide-react";
 import { getCategoriesApi } from "../../services/api";
 
 interface CategoryItem {
@@ -49,6 +49,10 @@ export default function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
     return null;
   }
 
+  const MAX_HOME_CATEGORIES = 8;
+  const visibleCategories = categories.slice(0, MAX_HOME_CATEGORIES);
+  const remainingCount = Math.max(0, categories.length - MAX_HOME_CATEGORIES);
+
   const handleCategoryClick = (slug: string) => {
     if (onSelectCategory) {
       onSelectCategory(slug);
@@ -87,14 +91,14 @@ export default function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
             ))}
           </div>
         ) : (
-          /* Modern Bento Grid Layout */
+          /* Modern Bento Grid Layout (up to 8 categories + Explore Category card) */
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 auto-rows-[280px]">
-            {categories.map((cat, idx) => {
+            {visibleCategories.map((cat, idx) => {
               const gradient =
                 CATEGORY_GRADIENTS[idx % CATEGORY_GRADIENTS.length];
 
               // Make the first card span larger for a trendy bento layout (if 3 or more categories exist)
-              const isLargeCard = idx === 0 && categories.length >= 3;
+              const isLargeCard = idx === 0 && visibleCategories.length >= 3;
 
               return (
                 <div
@@ -156,6 +160,35 @@ export default function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
                 </div>
               );
             })}
+
+            {remainingCount > 0 && (
+              <div
+                onClick={() => navigate("/categories")}
+                className="group relative cursor-pointer overflow-hidden rounded-2xl bg-gradient-to-br from-[#4A2925] to-[#6E493F] shadow-sm hover:shadow-xl transition-all duration-500 col-span-1 row-span-1 flex flex-col justify-between p-6 text-white"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="px-3 py-1 rounded-full bg-white/15 backdrop-blur-md text-[10px] font-bold tracking-widest uppercase border border-white/20">
+                    +{remainingCount} More
+                  </span>
+                  <LayoutGrid className="w-5 h-5 text-[#EDE5D5] group-hover:scale-110 transition-transform duration-300" />
+                </div>
+
+                <div className="flex items-end justify-between">
+                  <div className="space-y-1.5 pr-3">
+                    <span className="font-serif text-2xl font-semibold tracking-wide block">
+                      Explore Category
+                    </span>
+                    <p className="text-xs text-[#EDE5D5]/90 font-light">
+                      View all {categories.length} women&apos;s clothing
+                      collections
+                    </p>
+                  </div>
+                  <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center group-hover:bg-white group-hover:text-[#4A2925] transition-all duration-300 transform group-hover:translate-x-1 shrink-0 shadow-lg">
+                    <ArrowRight className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

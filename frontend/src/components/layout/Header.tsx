@@ -459,6 +459,17 @@ export default function Header({
                 >
                   ACCESSORIES
                 </NavLink>
+                <NavLink
+                  to="/categories"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `block w-full text-left py-2.5 border-b border-[#EDE5D5]/60 hover:text-[#6E493F] ${
+                      isActive ? "text-[#6E493F] font-bold" : ""
+                    }`
+                  }
+                >
+                  EXPLORE CATEGORY
+                </NavLink>
 
                 {/* Quick Utility Links */}
                 <NavLink
