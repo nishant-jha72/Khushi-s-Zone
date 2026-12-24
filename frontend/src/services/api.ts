@@ -244,16 +244,93 @@ export async function toggleWishlistApi(itemId: string | number) {
   });
 }
 
+const CACHE_PREFIX = "kz_cache_";
+const inFlightRequests = new Map<string, Promise<any>>();
+
+/**
+ * Reads cached API JSON from localStorage with TTL, and deduplicates
+ * concurrent in-flight requests for the same key.
+ */
+async function fetchWithLocalCache<T>(
+  key: string,
+  fetcher: () => Promise<T>,
+  ttlMs: number = 5 * 60 * 1000,
+): Promise<T> {
+  const storageKey = `${CACHE_PREFIX}${key}`;
+
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { data: T; timestamp: number };
+      if (parsed && Date.now() - parsed.timestamp < ttlMs) {
+        return parsed.data;
+      }
+    }
+  } catch {
+    // Ignore localStorage read/parse errors
+  }
+
+  const existing = inFlightRequests.get(storageKey);
+  if (existing) {
+    return existing as Promise<T>;
+  }
+
+  const promise = fetcher()
+    .then((data) => {
+      try {
+        localStorage.setItem(
+          storageKey,
+          JSON.stringify({ data, timestamp: Date.now() }),
+        );
+      } catch {
+        // Ignore quota/storage errors
+      }
+      return data;
+    })
+    .finally(() => {
+      inFlightRequests.delete(storageKey);
+    });
+
+  inFlightRequests.set(storageKey, promise);
+  return promise;
+}
+
+export function invalidateCatalogCache() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(CACHE_PREFIX)) {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export async function getProductsApi(category?: string, search?: string) {
   const params = new URLSearchParams();
   if (category) params.append("category", category);
   if (search) params.append("search", search);
   const queryString = params.toString() ? `?${params.toString()}` : "";
-  return apiFetch(`/products${queryString}`);
+
+  if (search) {
+    return apiFetch(`/products${queryString}`);
+  }
+
+  return fetchWithLocalCache(
+    `products_${category || "all"}`,
+    () => apiFetch(`/products${queryString}`),
+    5 * 60 * 1000,
+  );
 }
 
 export async function getCategoriesApi() {
-  return apiFetch("/categories");
+  return fetchWithLocalCache(
+    "categories",
+    () => apiFetch("/categories"),
+    10 * 60 * 1000,
+  );
 }
 
 export async function getProductDetailApi(id: string | number) {
@@ -277,7 +354,11 @@ export async function getUserOrdersApi() {
 }
 
 export async function getLatestProductsApi(limit: number = 10) {
-  return apiFetch(`/products/latest?limit=${limit}`);
+  return fetchWithLocalCache(
+    `products_latest_${limit}`,
+    () => apiFetch(`/products/latest?limit=${limit}`),
+    5 * 60 * 1000,
+  );
 }
 
 export interface PromoCode {

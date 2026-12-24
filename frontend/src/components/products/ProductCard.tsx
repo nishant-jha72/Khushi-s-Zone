@@ -55,6 +55,7 @@ export default function ProductCard({
         <img
           src={product.image}
           alt={product.name}
+          loading="lazy"
           className="w-full h-full object-cover object-center group-hover:scale-104 transition-transform duration-500 ease-out"
         />
 

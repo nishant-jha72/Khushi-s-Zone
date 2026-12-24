@@ -115,6 +115,7 @@ export default function CategoryGrid({ onSelectCategory }: CategoryGridProps) {
                     <img
                       src={cat.image}
                       alt={cat.name}
+                      loading="lazy"
                       className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
                     />
                   ) : (

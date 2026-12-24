@@ -14,6 +14,14 @@ const appTree = (
   </AuthProvider>
 );
 
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      // Non-fatal if service worker registration fails
+    });
+  });
+}
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {googleReady ? (
