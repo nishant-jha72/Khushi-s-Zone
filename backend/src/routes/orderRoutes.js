@@ -520,11 +520,13 @@ router.patch(
             `fulfillment_status = $${idx++}`,
             `shipped_at = CURRENT_TIMESTAMP`,
           );
+          params.push(status);
         } else if (status === "delivered") {
           updates.push(
             `fulfillment_status = $${idx++}`,
             `delivered_at = CURRENT_TIMESTAMP`,
           );
+          params.push(status);
         } else if (status) {
           updates.push(`fulfillment_status = $${idx++}`);
           params.push(status);

@@ -28,8 +28,58 @@ const paymentRoutes = require("./routes/paymentRoutes");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Middleware
-app.use(cors());
+app.disable("x-powered-by");
+
+// Security headers (equivalent to core Helmet protections)
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader("X-XSS-Protection", "0");
+  if (process.env.NODE_ENV === "production") {
+    res.setHeader(
+      "Strict-Transport-Security",
+      "max-age=31536000; includeSubDomains"
+    );
+  }
+  next();
+});
+
+// Explicit CORS configuration
+const allowedOrigins = new Set(
+  [
+    ...(process.env.ALLOWED_ORIGINS || "").split(","),
+    process.env.FRONTEND_URL || "",
+    ...(process.env.NODE_ENV === "production"
+      ? []
+      : ["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173"]),
+  ]
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean)
+);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Allow non-browser requests (webhooks, curl, server-to-server)
+      if (!origin) return callback(null, true);
+      const normalized = origin.trim().replace(/\/+$/, "");
+      if (allowedOrigins.size === 0 && process.env.NODE_ENV !== "production") {
+        return callback(null, true);
+      }
+      if (allowedOrigins.has(normalized)) {
+        return callback(null, true);
+      }
+      const err = new Error("Not allowed by CORS");
+      err.status = 403;
+      return callback(err, false);
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 
 // Preserve raw body for Razorpay webhook signature verification BEFORE express.json() parses it
 app.use(
@@ -43,8 +93,8 @@ app.use(
   }
 );
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 app.use("/api/auth", authRoutes);
 app.use("/api/user", userRoutes);
@@ -63,7 +113,16 @@ app.use("/api", paymentRoutes);
 
 // Global Error Handler
 app.use((err, req, res, next) => {
-  console.error("Unhandled Error:", err);
+  if (err && err.type === "entity.parse.failed") {
+    return res.status(400).json({ success: false, message: "Invalid JSON payload" });
+  }
+  if (err && err.type === "entity.too.large") {
+    return res.status(413).json({ success: false, message: "Request payload too large" });
+  }
+  if (err && err.status && err.status >= 400 && err.status < 500) {
+    return res.status(err.status).json({ success: false, message: err.message || "Request rejected" });
+  }
+  console.error("Unhandled Error:", err && err.message ? err.message : err);
   res.status(500).json({ success: false, message: "Internal server error" });
 });
 

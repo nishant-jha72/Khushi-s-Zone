@@ -1,6 +1,7 @@
 const express = require("express");
-const { upload } = require("../middleware/upload.middleware");
+const { upload, validateFileMagicBytes } = require("../middleware/upload.middleware");
 const { authenticateToken } = require("../middleware/authMiddleware");
+const { requireAdmin } = require("../middleware/adminMiddleware");
 const productMediaController = require("../controllers/productMedia.controller");
 
 const router = express.Router({ mergeParams: true });
@@ -26,7 +27,9 @@ function handleUploadMiddleware(req, res, next) {
 router.post(
   "/products/:productId/media",
   authenticateToken,
+  requireAdmin,
   handleUploadMiddleware,
+  validateFileMagicBytes,
   productMediaController.uploadProductMedia
 );
 
@@ -46,6 +49,7 @@ router.get(
 router.patch(
   "/products/:productId/media/:mediaId",
   authenticateToken,
+  requireAdmin,
   productMediaController.updateProductMedia
 );
 
@@ -56,6 +60,7 @@ router.patch(
 router.delete(
   "/products/:productId/media/:mediaId",
   authenticateToken,
+  requireAdmin,
   productMediaController.deleteProductMedia
 );
 

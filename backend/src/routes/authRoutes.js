@@ -9,8 +9,16 @@ const {
   sendWelcomeConfirmationEmail,
 } = require("../services/emailService");
 const { authenticateToken } = require("../middleware/authMiddleware");
+const {
+  authRateLimiter,
+  strictAuthRateLimiter,
+} = require("../middleware/rateLimitMiddleware");
 
 const router = express.Router();
+
+function hashRefreshToken(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
 
 const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET;
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET;
@@ -40,7 +48,7 @@ function generateTokens(user) {
  * @route   POST /api/auth/register
  * @desc    Register a new user with Name, Email & Password. Sends verification email.
  */
-router.post("/register", async (req, res) => {
+router.post("/register", authRateLimiter, async (req, res) => {
   try {
     const { name, email, password } = req.body;
 
@@ -51,6 +59,19 @@ router.post("/register", async (req, res) => {
           success: false,
           message: "Name, email, and password are required",
         });
+    }
+
+    if (
+      typeof password !== "string" ||
+      password.length < 8 ||
+      !/[A-Za-z]/.test(password) ||
+      !/\d/.test(password)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Password must be at least 8 characters long and include at least one letter and one number",
+      });
     }
 
     const cleanEmail = email.toLowerCase().trim();
@@ -90,7 +111,6 @@ router.post("/register", async (req, res) => {
       success: true,
       message:
         "Registration successful! Please check your email to verify your account.",
-      verificationToken, // Provided for easy development testing
       user: {
         id: newUser.id,
         name: newUser.name,
@@ -108,7 +128,7 @@ router.post("/register", async (req, res) => {
  * @route   POST /api/auth/verify-email
  * @desc    Verify user email via token & send welcome confirmation email
  */
-router.post("/verify-email", async (req, res) => {
+router.post("/verify-email", authRateLimiter, async (req, res) => {
   try {
     const { token } = req.body;
 
@@ -119,7 +139,10 @@ router.post("/verify-email", async (req, res) => {
     }
 
     const userRes = await query(
-      "SELECT * FROM users WHERE verification_token = $1",
+      `SELECT * FROM users
+       WHERE verification_token = $1
+         AND verification_token_expires IS NOT NULL
+         AND verification_token_expires > NOW()`,
       [token],
     );
 
@@ -148,9 +171,9 @@ router.post("/verify-email", async (req, res) => {
     // Generate JWT Access & Refresh Tokens
     const { accessToken, refreshToken } = generateTokens(user);
 
-    // Store Refresh Token in DB
+    // Store hashed Refresh Token in DB
     await query("UPDATE users SET refresh_token = $1 WHERE id = $2", [
-      refreshToken,
+      hashRefreshToken(refreshToken),
       user.id,
     ]);
 
@@ -183,7 +206,7 @@ router.post("/verify-email", async (req, res) => {
  * @route   POST /api/auth/login
  * @desc    Log in user with Email & Password. Generates Access & Refresh tokens.
  */
-router.post("/login", async (req, res) => {
+router.post("/login", authRateLimiter, async (req, res) => {
   try {
     const { email, password } = req.body;
 
@@ -235,9 +258,9 @@ router.post("/login", async (req, res) => {
     // Generate JWT Access & Refresh Tokens
     const { accessToken, refreshToken } = generateTokens(user);
 
-    // Save refresh token in DB
+    // Save hashed refresh token in DB
     await query("UPDATE users SET refresh_token = $1 WHERE id = $2", [
-      refreshToken,
+      hashRefreshToken(refreshToken),
       user.id,
     ]);
 
@@ -270,7 +293,7 @@ router.post("/login", async (req, res) => {
  * @route   POST /api/auth/google
  * @desc    OAuth 2.0 login/register — verifies Google ID token from GIS
  */
-router.post("/google", async (req, res) => {
+router.post("/google", authRateLimiter, async (req, res) => {
   try {
     const { credential } = req.body;
 
@@ -301,10 +324,10 @@ router.post("/google", async (req, res) => {
     });
     const payload = ticket.getPayload();
 
-    if (!payload || !payload.email) {
+    if (!payload || !payload.email || payload.email_verified !== true) {
       return res
         .status(401)
-        .json({ success: false, message: "Invalid Google token payload" });
+        .json({ success: false, message: "Invalid or unverified Google account" });
     }
 
     const cleanEmail = payload.email.toLowerCase().trim();
@@ -344,7 +367,7 @@ router.post("/google", async (req, res) => {
 
     const { accessToken, refreshToken } = generateTokens(user);
     await query("UPDATE users SET refresh_token = $1 WHERE id = $2", [
-      refreshToken,
+      hashRefreshToken(refreshToken),
       user.id,
     ]);
 
@@ -382,7 +405,7 @@ router.post("/google", async (req, res) => {
  * @route   POST /api/auth/refresh
  * @desc    Issue new Access Token using Refresh Token
  */
-router.post("/refresh", async (req, res) => {
+router.post("/refresh", authRateLimiter, async (req, res) => {
   try {
     const { refreshToken } = req.body;
 
@@ -392,7 +415,7 @@ router.post("/refresh", async (req, res) => {
         .json({ success: false, message: "Refresh token is required" });
     }
 
-    jwt.verify(refreshToken, JWT_REFRESH_SECRET, async (err, decoded) => {
+    jwt.verify(refreshToken, JWT_REFRESH_SECRET, { algorithms: ["HS256"] }, async (err, decoded) => {
       if (err) {
         return res
           .status(403)
@@ -404,7 +427,7 @@ router.post("/refresh", async (req, res) => {
 
       const userRes = await query(
         "SELECT * FROM users WHERE id = $1 AND refresh_token = $2",
-        [decoded.userId, refreshToken],
+        [decoded.userId, hashRefreshToken(refreshToken)],
       );
 
       if (userRes.rows.length === 0) {
@@ -419,9 +442,9 @@ router.post("/refresh", async (req, res) => {
       const user = userRes.rows[0];
       const tokens = generateTokens(user);
 
-      // Save new refresh token (Rotation)
+      // Save new hashed refresh token (Rotation)
       await query("UPDATE users SET refresh_token = $1 WHERE id = $2", [
-        tokens.refreshToken,
+        hashRefreshToken(tokens.refreshToken),
         user.id,
       ]);
 
@@ -447,7 +470,7 @@ router.post("/logout", async (req, res) => {
     if (refreshToken) {
       await query(
         "UPDATE users SET refresh_token = NULL WHERE refresh_token = $1",
-        [refreshToken],
+        [hashRefreshToken(refreshToken)],
       );
     }
     res.json({ success: true, message: "Logged out successfully" });
@@ -469,7 +492,7 @@ router.get("/me", authenticateToken, async (req, res) => {
 
     if (userRes.rows.length === 0) {
       return res
-        .status(444)
+        .status(404)
         .json({ success: false, message: "User not found" });
     }
 
@@ -502,11 +525,10 @@ router.get("/me", authenticateToken, async (req, res) => {
  * @route   POST /api/auth/make-admin
  * @desc    Bootstrap: Promote a user to admin using a secret key (one-time setup)
  */
-router.post("/make-admin", async (req, res) => {
+router.post("/make-admin", strictAuthRateLimiter, async (req, res) => {
   try {
     const { email, secret } = req.body;
-    const ADMIN_SECRET =
-      process.env.ADMIN_BOOTSTRAP_SECRET || "KhushiZoneAdmin@2026!";
+    const ADMIN_SECRET = process.env.ADMIN_BOOTSTRAP_SECRET;
 
     if (!ADMIN_SECRET) {
       return res
@@ -517,7 +539,13 @@ router.post("/make-admin", async (req, res) => {
         });
     }
 
-    if (!secret || secret !== ADMIN_SECRET) {
+    const secretBuf = Buffer.from(String(secret || ""), "utf8");
+    const expectedBuf = Buffer.from(String(ADMIN_SECRET), "utf8");
+    const isSecretValid =
+      secretBuf.length === expectedBuf.length &&
+      crypto.timingSafeEqual(secretBuf, expectedBuf);
+
+    if (!secret || !isSecretValid) {
       return res
         .status(403)
         .json({ success: false, message: "Invalid bootstrap secret." });

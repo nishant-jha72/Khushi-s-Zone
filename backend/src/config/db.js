@@ -22,10 +22,12 @@ function resolveSslConfig() {
     };
   }
 
-  const rejectUnauthorized =
-    String(process.env.DB_SSL_REJECT_UNAUTHORIZED || "")
-      .trim()
-      .toLowerCase() === "true";
+  const sslRejectEnv = String(process.env.DB_SSL_REJECT_UNAUTHORIZED || "")
+    .trim()
+    .toLowerCase();
+  const rejectUnauthorized = sslRejectEnv
+    ? sslRejectEnv === "true"
+    : process.env.NODE_ENV === "production";
 
   return { rejectUnauthorized };
 }
