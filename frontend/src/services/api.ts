@@ -430,3 +430,29 @@ export async function trackProductEventApi(
     body: JSON.stringify({ productId, eventType, sessionId }),
   });
 }
+
+// ─── Vertical Advertisement Board ─────────────────────────────────────────────
+export interface VerticalAdSlide {
+  id: number;
+  productId: number | null;
+  targetUrl: string;
+  imageUrl: string;
+  imageAlt: string;
+  imageFit: "cover" | "contain";
+  title: string;
+  price: number;
+  compareAtPrice: number | null;
+  discountLabel: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export async function getVerticalAdsApi(): Promise<{
+  success: boolean;
+  slides: VerticalAdSlide[];
+  intervalMs: number;
+}> {
+  return apiFetch("/vertical-ads");
+}

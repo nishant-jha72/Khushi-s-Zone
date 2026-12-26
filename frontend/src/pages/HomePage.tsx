@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import HeroSection from "../components/home/HeroSection";
 import TrustBar from "../components/home/TrustBar";
+import VerticalAdBoard from "../components/home/VerticalAdBoard";
 import CategoryGrid from "../components/home/CategoryGrid";
 import FeaturedProducts from "../components/home/FeaturedProducts";
 import BrandStory from "../components/home/BrandStory";
@@ -177,6 +178,8 @@ export default function HomePage({
           </button>
         </div>
       )}
+
+      <VerticalAdBoard />
 
       <HeroSection
         onExploreClick={() => {

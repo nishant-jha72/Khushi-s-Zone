@@ -10,6 +10,7 @@ import { ProductTable, type ProductItem } from "../../components/admin/ProductTa
 import { AddEditProductForm } from "../../components/admin/AddEditProductForm";
 import { PromoManagement } from "../../components/admin/PromoManagement";
 import { OrdersManagement } from "../../components/admin/OrdersManagement";
+import { VerticalAdManagement } from "../../components/admin/VerticalAdManagement";
 
 interface AdminPageProps {
   onBackToHome?: () => void;
@@ -19,7 +20,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToHome }) => {
   const navigate = useNavigate();
   const handleBack = onBackToHome || (() => navigate("/"));
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<"products" | "add_product" | "promos" | "orders">("products");
+  const [activeTab, setActiveTab] = useState<"products" | "add_product" | "promos" | "orders" | "vertical_ads">("products");
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [editingProduct, setEditingProduct] = useState<ProductItem | null>(null);
@@ -215,6 +216,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToHome }) => {
             >
               💳 Orders &amp; Payments
             </button>
+            <button
+              onClick={() => {
+                setEditingProduct(null);
+                setActiveTab("vertical_ads");
+              }}
+              className={`px-4 py-2 text-sm font-semibold rounded-lg transition ${
+                activeTab === "vertical_ads"
+                  ? "bg-[#4A1C1C] text-white"
+                  : "bg-[#F5EFE6] text-[#4A1C1C] hover:bg-[#EDE5D5] border border-[#D9CEB9]"
+              }`}
+            >
+              🖼️ Vertical Ads
+            </button>
           </div>
         </div>
 
@@ -238,6 +252,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToHome }) => {
           />
         ) : activeTab === "promos" ? (
           <PromoManagement />
+        ) : activeTab === "vertical_ads" ? (
+          <VerticalAdManagement products={products} />
         ) : (
           <OrdersManagement />
         )}

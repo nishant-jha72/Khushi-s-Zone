@@ -294,3 +294,95 @@ export async function updateOrderStatusAdminApi(
     body: JSON.stringify({ status, notes }),
   });
 }
+
+// ─── Vertical Advertisement Board (Admin) ────────────────────────────────────
+
+export interface VerticalAdPayload {
+  productId?: number | null;
+  targetUrl: string;
+  imageUrl: string;
+  imageAlt?: string;
+  imageFit?: "cover" | "contain";
+  title?: string;
+  price: number;
+  compareAtPrice?: number | null;
+  discountLabel?: string | null;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export interface VerticalAdAdminSlide extends VerticalAdPayload {
+  id: number;
+  productId: number | null;
+  imageAlt: string;
+  imageFit: "cover" | "contain";
+  title: string;
+  compareAtPrice: number | null;
+  discountLabel: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export async function getVerticalAdsAdminApi(): Promise<{
+  success: boolean;
+  slides: VerticalAdAdminSlide[];
+  intervalMs: number;
+}> {
+  return adminFetch("/admin/vertical-ads");
+}
+
+export async function createVerticalAdApi(data: VerticalAdPayload) {
+  return adminFetch("/admin/vertical-ads", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateVerticalAdApi(id: number, data: Partial<VerticalAdPayload>) {
+  return adminFetch(`/admin/vertical-ads/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function toggleVerticalAdStatusApi(id: number, isActive: boolean) {
+  return adminFetch(`/admin/vertical-ads/${id}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export async function reorderVerticalAdsApi(orderedIds: number[]) {
+  return adminFetch("/admin/vertical-ads/reorder", {
+    method: "PATCH",
+    body: JSON.stringify({ orderedIds }),
+  });
+}
+
+export async function updateVerticalAdSettingsApi(intervalMs: number) {
+  return adminFetch("/admin/vertical-ads/settings", {
+    method: "PUT",
+    body: JSON.stringify({ intervalMs }),
+  });
+}
+
+export async function deleteVerticalAdApi(id: number) {
+  return adminFetch(`/admin/vertical-ads/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function uploadVerticalAdImageApi(file: File): Promise<{
+  success: boolean;
+  imageUrl: string;
+  publicId?: string;
+}> {
+  const formData = new FormData();
+  formData.append("image", file);
+  return adminFetch("/admin/vertical-ads/upload-image", {
+    method: "POST",
+    body: formData,
+  });
+}
