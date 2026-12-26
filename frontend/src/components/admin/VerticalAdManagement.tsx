@@ -12,6 +12,7 @@ import {
 } from "../../services/adminApi";
 import type { ProductItem } from "./ProductTable";
 import { clearVerticalAdsCache } from "../home/VerticalAdBoard";
+import LoadingSpinner from "../common/LoadingSpinner";
 
 interface VerticalAdManagementProps {
   products: ProductItem[];
@@ -631,8 +632,8 @@ export const VerticalAdManagement: React.FC<VerticalAdManagementProps> = ({
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-sm text-gray-500">
-            Loading slides...
+          <div className="p-10 flex items-center justify-center">
+            <LoadingSpinner size="md" label="Loading slides..." />
           </div>
         ) : slides.length === 0 ? (
           <div className="p-8 text-center text-sm text-gray-500">

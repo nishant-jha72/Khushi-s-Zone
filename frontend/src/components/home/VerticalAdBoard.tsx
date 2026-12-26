@@ -66,7 +66,7 @@ function getDiscountText(slide: VerticalAdSlide): string | null {
     slide.compareAtPrice > 0
   ) {
     const pct = Math.round(
-      ((slide.compareAtPrice - slide.price) / slide.compareAtPrice) * 100
+      ((slide.compareAtPrice - slide.price) / slide.compareAtPrice) * 100,
     );
     if (pct > 0) return `${pct}% OFF`;
   }
@@ -97,7 +97,9 @@ function AnimatedPrice({
   slideKey: string | number;
   reducedMotion: boolean;
 }) {
-  const [displayPrice, setDisplayPrice] = useState(reducedMotion ? price : Math.round(price * 0.72));
+  const [displayPrice, setDisplayPrice] = useState(
+    reducedMotion ? price : Math.round(price * 0.72),
+  );
 
   useEffect(() => {
     if (reducedMotion) {
@@ -136,7 +138,11 @@ function isExternalUrl(url: string): boolean {
   return /^https:\/\//i.test(url.trim());
 }
 
-export default function VerticalAdBoard() {
+interface VerticalAdBoardProps {
+  onLoaded?: () => void;
+}
+
+export default function VerticalAdBoard({ onLoaded }: VerticalAdBoardProps = {}) {
   const [slides, setSlides] = useState<VerticalAdSlide[]>([]);
   const [intervalMs, setIntervalMs] = useState<number>(5000);
   const [activeIndex, setActiveIndex] = useState<number>(0);
@@ -154,6 +160,7 @@ export default function VerticalAdBoard() {
       }
       setActiveIndex(0);
       setLoaded(true);
+      onLoaded?.();
       return;
     }
 
@@ -173,7 +180,10 @@ export default function VerticalAdBoard() {
       } catch (err) {
         console.error("Failed to load vertical ads:", err);
       } finally {
-        if (mounted) setLoaded(true);
+        if (mounted) {
+          setLoaded(true);
+          onLoaded?.();
+        }
       }
     };
     load();
@@ -239,104 +249,20 @@ export default function VerticalAdBoard() {
     }
   };
 
-  const cardInner = (
-    <div className="relative w-full h-full overflow-hidden bg-[#F5EFE6]">
-      {/* Strictly render the exact admin-selected image */}
-      <img
-        key={activeSlide.id}
-        src={activeSlide.imageUrl}
-        alt={activeSlide.imageAlt || activeSlide.title || "Featured Khushi's Zone product"}
-        className={`w-full h-full ${
-          activeSlide.imageFit === "contain" ? "object-contain bg-[#FBF6F0]" : "object-cover object-center"
-        } transition-all duration-700 ${
-          reducedMotion ? "" : "animate-[kzFadeIn_600ms_ease-out]"
-        }`}
-      />
-
-      {/* Subtle bottom editorial gradient for crisp typography readability */}
-      <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#241210]/70 via-[#241210]/15 to-transparent"
-        aria-hidden="true"
-      />
-
-      {/* Top discount pill (only if discount exists) */}
-      {discountText && (
-        <div
-          key={`badge-${activeSlide.id}`}
-          className={`absolute top-4 left-4 sm:top-6 sm:left-8 px-3.5 py-1.5 rounded-full bg-[#4A1C1C] text-[#FBF6F0] text-[11px] font-semibold tracking-[0.14em] uppercase shadow-md border border-[#FBF6F0]/25 ${
-            reducedMotion ? "" : "animate-[kzPopIn_420ms_cubic-bezier(0.22,1,0.36,1)]"
-          }`}
-        >
-          {discountText}
-        </div>
-      )}
-
-      {/* Bottom centered/editorial info & animated price block */}
-      <div
-        key={`info-${activeSlide.id}`}
-        className={`absolute inset-x-0 bottom-0 px-6 pb-8 pt-12 sm:px-12 sm:pb-10 flex flex-col items-center text-center text-[#FBF6F0] ${
-          reducedMotion ? "" : "animate-[kzSlideUp_480ms_cubic-bezier(0.22,1,0.36,1)]"
-        }`}
-      >
-        {activeSlide.title && (
-          <h3 className="font-serif text-2xl sm:text-4xl lg:text-[42px] leading-tight tracking-tight mb-2.5 drop-shadow-sm">
-            {activeSlide.title}
-          </h3>
-        )}
-
-        <div className="flex flex-wrap items-baseline justify-center gap-3">
-          <span className="font-sans text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-white tabular-nums">
-            <AnimatedPrice
-              price={activeSlide.price}
-              slideKey={activeSlide.id}
-              reducedMotion={reducedMotion}
-            />
-          </span>
-
-          {hasCompareAt && activeSlide.compareAtPrice !== null && (
-            <span className="font-sans text-sm sm:text-base text-[#F5EFE6]/85 line-through decoration-[#F5EFE6]/70 tabular-nums">
-              ₹{formatINR(activeSlide.compareAtPrice)}
-            </span>
-          )}
-
-          {discountText && (
-            <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] px-2.5 py-0.5 rounded-full bg-[#FBF6F0]/20 backdrop-blur-sm border border-[#FBF6F0]/35 text-[#FBF6F0]">
-              {discountText}
-            </span>
-          )}
-        </div>
-
-        <div className="mt-3 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#FBF6F0] border-b border-[#FBF6F0]/60 pb-0.5">
-          <span>Shop Now</span>
-          <span aria-hidden="true">→</span>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <section
-      aria-label="Featured Showcase"
+      aria-label="Featured Advertisement"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onFocus={() => setIsPaused(true)}
       onBlur={() => setIsPaused(false)}
       onKeyDown={handleKeyDown}
-      className="relative w-full h-[260px] sm:h-[360px] md:h-[420px] lg:h-[460px] bg-[#FBF6F0] border-b border-[#E6DAC6] overflow-hidden"
+      className="relative w-full max-w-none min-h-[26svh] aspect-[16/9] md:min-h-0 md:aspect-[21/6] bg-[#4A1C1C] overflow-hidden"
     >
-      {/* Inline keyframes scoped for smooth entrance animations */}
       <style>{`
         @keyframes kzFadeIn {
-          from { opacity: 0.25; }
+          from { opacity: 0.35; }
           to { opacity: 1; }
-        }
-        @keyframes kzSlideUp {
-          from { opacity: 0; transform: translateY(14px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes kzPopIn {
-          from { opacity: 0; transform: scale(0.86) translateY(-6px); }
-          to { opacity: 1; transform: scale(1) translateY(0); }
         }
       `}</style>
 
@@ -346,28 +272,117 @@ export default function VerticalAdBoard() {
           target="_blank"
           rel="noopener noreferrer"
           aria-label={activeSlide.title || "View featured product"}
-          className="block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4A1C1C]"
+          className="block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FBF6F0]"
         >
-          {cardInner}
+          <img
+            key={`banner-${activeSlide.id}`}
+            src={activeSlide.imageUrl}
+            alt={
+              activeSlide.imageAlt ||
+              activeSlide.title ||
+              "Featured Khushi's Zone product"
+            }
+            className={`w-full h-full ${
+              activeSlide.imageFit === "contain"
+                ? "object-contain bg-[#FBF6F0]"
+                : "object-cover object-center"
+            } transition-opacity duration-700 ${
+              reducedMotion ? "" : "animate-[kzFadeIn_500ms_ease-out]"
+            }`}
+          />
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#241210]/70 via-[#241210]/15 to-transparent"
+            aria-hidden="true"
+          />
+          <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-10 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-6 text-[#FBF6F0]">
+            <div className="min-w-0">
+              <h3 className="font-serif text-lg sm:text-2xl lg:text-4xl leading-tight tracking-tight drop-shadow-sm line-clamp-2">
+                {activeSlide.title || "Live on Khushi's Zone Only"}
+              </h3>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3 shrink-0">
+              <span className="font-sans text-base sm:text-xl lg:text-2xl font-bold text-white tabular-nums">
+                <AnimatedPrice
+                  price={activeSlide.price}
+                  slideKey={`banner-${activeSlide.id}`}
+                  reducedMotion={reducedMotion}
+                />
+              </span>
+              {hasCompareAt && activeSlide.compareAtPrice !== null && (
+                <span className="font-sans text-xs sm:text-sm text-[#F5EFE6]/80 line-through tabular-nums">
+                  ₹{formatINR(activeSlide.compareAtPrice)}
+                </span>
+              )}
+              {discountText && (
+                <span className="font-sans text-[10px] sm:text-xs font-semibold uppercase tracking-[0.1em] px-2.5 py-0.5 rounded-full bg-[#4A1C1C] text-[#FBF6F0] border border-[#FBF6F0]/25">
+                  {discountText}
+                </span>
+              )}
+            </div>
+          </div>
         </a>
       ) : (
         <Link
           to={activeSlide.targetUrl}
           aria-label={activeSlide.title || "View featured product"}
-          className="block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4A1C1C]"
+          className="block w-full h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FBF6F0]"
         >
-          {cardInner}
+          <img
+            key={`banner-${activeSlide.id}`}
+            src={activeSlide.imageUrl}
+            alt={
+              activeSlide.imageAlt ||
+              activeSlide.title ||
+              "Featured Khushi's Zone product"
+            }
+            className={`w-full h-full ${
+              activeSlide.imageFit === "contain"
+                ? "object-contain bg-[#FBF6F0]"
+                : "object-cover object-center"
+            } transition-opacity duration-700 ${
+              reducedMotion ? "" : "animate-[kzFadeIn_500ms_ease-out]"
+            }`}
+          />
+          <div
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#241210]/70 via-[#241210]/15 to-transparent"
+            aria-hidden="true"
+          />
+          <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 lg:p-10 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-6 text-[#FBF6F0]">
+            <div className="min-w-0">
+              <h3 className="font-serif text-lg sm:text-2xl lg:text-4xl leading-tight tracking-tight drop-shadow-sm line-clamp-2">
+                {activeSlide.title || "Live on Khushi's Zone Only"}
+              </h3>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-2.5 sm:gap-3 shrink-0">
+              <span className="font-sans text-base sm:text-xl lg:text-2xl font-bold text-white tabular-nums">
+                <AnimatedPrice
+                  price={activeSlide.price}
+                  slideKey={`banner-${activeSlide.id}`}
+                  reducedMotion={reducedMotion}
+                />
+              </span>
+              {hasCompareAt && activeSlide.compareAtPrice !== null && (
+                <span className="font-sans text-xs sm:text-sm text-[#F5EFE6]/80 line-through tabular-nums">
+                  ₹{formatINR(activeSlide.compareAtPrice)}
+                </span>
+              )}
+              {discountText && (
+                <span className="font-sans text-[10px] sm:text-xs font-semibold uppercase tracking-[0.1em] px-2.5 py-0.5 rounded-full bg-[#4A1C1C] text-[#FBF6F0] border border-[#FBF6F0]/25">
+                  {discountText}
+                </span>
+              )}
+            </div>
+          </div>
         </Link>
       )}
 
-      {/* Sibling arrow controls (outside main link to avoid nested interactive elements) */}
       {slides.length > 1 && (
         <>
           <button
             type="button"
             onClick={goPrev}
             aria-label="Previous slide"
-            className="flex items-center justify-center absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#FBF6F0]/85 border border-[#D9CEB9] text-[#4A1C1C] hover:bg-[#4A1C1C] hover:text-[#FBF6F0] transition-colors cursor-pointer shadow-sm"
+            className="flex items-center justify-center absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#FBF6F0]/85 border border-[#D9CEB9] text-[#4A1C1C] hover:bg-[#4A1C1C] hover:text-[#FBF6F0] transition-colors cursor-pointer shadow-sm"
           >
             ‹
           </button>
@@ -375,12 +390,10 @@ export default function VerticalAdBoard() {
             type="button"
             onClick={goNext}
             aria-label="Next slide"
-            className="flex items-center justify-center absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#FBF6F0]/85 border border-[#D9CEB9] text-[#4A1C1C] hover:bg-[#4A1C1C] hover:text-[#FBF6F0] transition-colors cursor-pointer shadow-sm"
+            className="flex items-center justify-center absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-[#FBF6F0]/85 border border-[#D9CEB9] text-[#4A1C1C] hover:bg-[#4A1C1C] hover:text-[#FBF6F0] transition-colors cursor-pointer shadow-sm"
           >
             ›
           </button>
-
-          {/* Overlaid pagination dots */}
           <div
             className="absolute bottom-2.5 inset-x-0 flex items-center justify-center gap-2 pointer-events-none"
             role="tablist"
@@ -398,7 +411,7 @@ export default function VerticalAdBoard() {
                   onClick={() => setActiveIndex(idx)}
                   className={`pointer-events-auto h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                     isActive
-                      ? "w-7 bg-[#FBF6F0]"
+                      ? "w-6 bg-[#FBF6F0]"
                       : "w-1.5 bg-[#FBF6F0]/45 hover:bg-[#FBF6F0]/75"
                   }`}
                 />

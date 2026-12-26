@@ -386,3 +386,72 @@ export async function uploadVerticalAdImageApi(file: File): Promise<{
     body: formData,
   });
 }
+
+// ─── Categories (Admin) ──────────────────────────────────────────────────────
+
+export interface AdminCategory {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  imageUrl: string;
+  isActive: boolean;
+  sortOrder: number;
+  productCount: number;
+}
+
+export interface CategoryPayload {
+  name: string;
+  slug?: string;
+  description?: string;
+  imageUrl?: string;
+  isActive?: boolean;
+  sortOrder?: number;
+}
+
+export async function getAdminCategoriesApi(): Promise<{
+  success: boolean;
+  categories: AdminCategory[];
+}> {
+  return adminFetch("/admin/categories");
+}
+
+export async function createCategoryApi(data: CategoryPayload) {
+  return adminFetch("/admin/categories", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateCategoryApi(id: number, data: Partial<CategoryPayload>) {
+  return adminFetch(`/admin/categories/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function toggleCategoryStatusApi(id: number, isActive: boolean) {
+  return adminFetch(`/admin/categories/${id}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export async function deleteCategoryApi(id: number) {
+  return adminFetch(`/admin/categories/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function uploadCategoryImageApi(file: File): Promise<{
+  success: boolean;
+  imageUrl: string;
+  publicId?: string;
+}> {
+  const formData = new FormData();
+  formData.append("image", file);
+  return adminFetch("/admin/categories/upload-image", {
+    method: "POST",
+    body: formData,
+  });
+}

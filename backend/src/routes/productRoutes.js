@@ -22,9 +22,16 @@ router.get("/sizes", productController.getSizes);
  */
 router.get("/categories", async (req, res) => {
   try {
-    const result = await query(
-      "SELECT id, name, slug, description, image_url as image FROM categories ORDER BY id ASC",
-    );
+    let result;
+    try {
+      result = await query(
+        "SELECT id, name, slug, description, image_url as image, is_active, sort_order FROM categories WHERE COALESCE(is_active, TRUE) = TRUE ORDER BY COALESCE(sort_order, 0) ASC, id ASC",
+      );
+    } catch {
+      result = await query(
+        "SELECT id, name, slug, description, image_url as image FROM categories ORDER BY id ASC",
+      );
+    }
     res.json({
       success: true,
       categories: result.rows.map((cat) => ({

@@ -25,6 +25,7 @@ const productEventRoutes = require("./routes/productEventRoutes");
 const supplierRoutes = require("./routes/supplierRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const { publicRouter: verticalAdRoutes, adminRouter: adminVerticalAdRoutes } = require("./routes/verticalAdRoutes");
+const adminCategoryRoutes = require("./routes/adminCategoryRoutes");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -109,6 +110,7 @@ app.use("/api/promo", promoRoutes);
 app.use("/api/admin/promo", adminPromoRoutes);
 app.use("/api/vertical-ads", verticalAdRoutes);
 app.use("/api/admin/vertical-ads", adminVerticalAdRoutes);
+app.use("/api/admin/categories", adminCategoryRoutes);
 app.use("/api", reviewRoutes);
 app.use("/api", productEventRoutes);
 app.use("/api", supplierRoutes);
