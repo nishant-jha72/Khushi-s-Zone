@@ -51,6 +51,7 @@ app.use((req, res, next) => {
 // Explicit CORS configuration
 const allowedOrigins = new Set(
   [
+    "https://khushi-s-zone.vercel.app",
     ...(process.env.ALLOWED_ORIGINS || "").split(","),
     process.env.FRONTEND_URL || "",
     ...(process.env.NODE_ENV === "production"
@@ -61,27 +62,27 @@ const allowedOrigins = new Set(
     .filter(Boolean)
 );
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      // Allow non-browser requests (webhooks, curl, server-to-server)
-      if (!origin) return callback(null, true);
-      const normalized = origin.trim().replace(/\/+$/, "");
-      if (allowedOrigins.size === 0 && process.env.NODE_ENV !== "production") {
-        return callback(null, true);
-      }
-      if (allowedOrigins.has(normalized)) {
-        return callback(null, true);
-      }
-      const err = new Error("Not allowed by CORS");
-      err.status = 403;
-      return callback(err, false);
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin) return callback(null, true);
+    const normalized = origin.trim().replace(/\/+$/, "");
+    if (allowedOrigins.size === 0 && process.env.NODE_ENV !== "production") {
+      return callback(null, true);
+    }
+    if (allowedOrigins.has(normalized)) {
+      return callback(null, true);
+    }
+    const err = new Error("Not allowed by CORS");
+    err.status = 403;
+    return callback(err, false);
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+};
+
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 
 // Preserve raw body for Razorpay webhook signature verification BEFORE express.json() parses it
 app.use(
