@@ -39,7 +39,7 @@ function AppContent() {
             path="/shop"
             element={<Navigate to="/category/dresses" replace />}
           />
-          <Route path="/product/:id" element={<ProductDetailsPage />} />
+          <Route path="/product/:uid" element={<ProductDetailsPage />} />
           <Route path="/track" element={<TrackOrderPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/account" element={<MyAccountPage />} />

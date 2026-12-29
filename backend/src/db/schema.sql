@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS items (
   status VARCHAR(20) NOT NULL DEFAULT 'active',
   stock_status VARCHAR(50) DEFAULT 'in_stock',
   manufacturer_id INT REFERENCES manufacturer_details(id) ON DELETE SET NULL,
+  uid UUID NOT NULL DEFAULT gen_random_uuid(),
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -422,3 +423,30 @@ CREATE INDEX IF NOT EXISTS idx_user_address_user_id        ON user_address(user_
 CREATE UNIQUE INDEX IF NOT EXISTS idx_user_address_one_default
   ON user_address (user_id)
   WHERE is_default = TRUE;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_items_uid ON items (uid);
+
+CREATE TABLE IF NOT EXISTS product_creator_content (
+  id SERIAL PRIMARY KEY,
+  item_id INT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  product_uid UUID NOT NULL,
+  creator_name VARCHAR(150) NOT NULL,
+  creator_handle VARCHAR(100),
+  title VARCHAR(255),
+  description TEXT,
+  reel_url TEXT,
+  thumbnail_url TEXT,
+  platform VARCHAR(50),
+  sort_order INT NOT NULL DEFAULT 0,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_creator_content_item_active
+  ON product_creator_content (item_id, sort_order, id)
+  WHERE is_active = TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_creator_content_uid_active
+  ON product_creator_content (product_uid)
+  WHERE is_active = TRUE;

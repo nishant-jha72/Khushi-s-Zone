@@ -57,8 +57,14 @@ router.get("/categories", async (req, res) => {
 router.get("/products", productController.listProducts);
 
 /**
+ * @route   GET /api/product/:uid
+ * @desc    Public product detail by UID (legacy numeric ids also resolve)
+ */
+router.get("/product/:uid", productController.getProduct);
+
+/**
  * @route   GET /api/products/:id
- * @desc    Get full product details including images, colors, sizes, and active variants
+ * @desc    Get full product details including images, colors, sizes, variants, and creator content
  */
 router.get("/products/:id", productController.getProduct);
 

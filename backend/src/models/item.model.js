@@ -19,6 +19,7 @@ const { query, pool } = require("../config/db");
 function formatProductRow(row) {
   return {
     id: row.id,
+    uid: row.uid ? String(row.uid) : null,
     name: row.name,
     slug: row.slug || null,
     description: row.description,
@@ -94,6 +95,7 @@ async function listActiveItems({
   const dataSql = `
     SELECT
       i.id,
+      i.uid,
       i.name,
       i.slug,
       i.description,
@@ -155,7 +157,7 @@ async function listActiveItems({
 async function getItemById(id) {
   // 1. Base product row
   const productRes = await query(
-    `SELECT i.id, i.name, i.slug, i.description, i.price, i.original_price,
+    `SELECT i.id, i.uid, i.name, i.slug, i.description, i.price, i.original_price,
             i.sizes, i.type, i.image_url, i.rating, i.is_bestseller,
             i.sku, i.brand, i.brand_name, i.material, i.care_instructions,
             i.is_active, i.status, i.stock_status, i.created_at, i.updated_at,
@@ -263,7 +265,67 @@ async function getItemById(id) {
     .filter((v) => v.isActive && v.stockQuantity > 0)
     .map((v) => ({ colorId: v.colorId, colorName: v.colorName, size: v.size }));
 
+  product.creators = await getCreatorContent(id);
+
   return product;
+}
+
+const PRODUCT_UID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * Resolve a public route value to an internal item id.
+ * Accepts the legacy positive integer id or the product UID.
+ */
+async function resolveItemId(ref) {
+  const value = String(ref ?? "").trim();
+  if (!value || value.length > 80) return null;
+
+  if (/^\d+$/.test(value)) {
+    const numericId = Number.parseInt(value, 10);
+    if (!Number.isSafeInteger(numericId) || numericId <= 0) return null;
+    const res = await query("SELECT id FROM items WHERE id = $1", [numericId]);
+    return res.rows[0]?.id ?? null;
+  }
+
+  if (!PRODUCT_UID_PATTERN.test(value)) return null;
+  const res = await query("SELECT id FROM items WHERE uid = $1::uuid", [value]);
+  return res.rows[0]?.id ?? null;
+}
+
+async function getItemByRef(ref) {
+  const id = await resolveItemId(ref);
+  if (!id) return null;
+  return getItemById(id);
+}
+
+async function getItemUid(id) {
+  const result = await query("SELECT uid FROM items WHERE id = $1", [id]);
+  return result.rows[0]?.uid ? String(result.rows[0].uid) : null;
+}
+
+async function getCreatorContent(itemId) {
+  try {
+    const result = await query(
+      `SELECT id,
+              creator_name AS "creatorName",
+              creator_handle AS "creatorHandle",
+              title,
+              description,
+              reel_url AS "reelUrl",
+              thumbnail_url AS "thumbnailUrl",
+              platform,
+              sort_order AS "sortOrder"
+       FROM product_creator_content
+       WHERE item_id = $1 AND is_active = TRUE
+       ORDER BY sort_order ASC, id ASC`,
+      [itemId],
+    );
+    return result.rows;
+  } catch (error) {
+    if (error && error.code === "42P01") return [];
+    throw error;
+  }
 }
 
 // ─────────────────────────────────────────────────────────
@@ -657,6 +719,9 @@ module.exports = { getDailySalesData };
 module.exports = {
   listActiveItems,
   getItemById,
+  getItemByRef,
+  getItemUid,
+  getCreatorContent,
   createItem,
   updateItem,
   setItemActive,

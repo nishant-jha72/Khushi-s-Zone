@@ -3,6 +3,7 @@ const API_BASE_URL =
 
 export interface Product {
   id: string;
+  uid?: string | null;
   itemId?: number;
   name: string;
   slug?: string;
@@ -319,7 +320,7 @@ export async function getProductsApi(category?: string, search?: string) {
   }
 
   return fetchWithLocalCache(
-    `products_${category || "all"}`,
+    `products_uid_${category || "all"}`,
     () => apiFetch(`/products${queryString}`),
     5 * 60 * 1000,
   );
@@ -334,7 +335,11 @@ export async function getCategoriesApi() {
 }
 
 export async function getProductDetailApi(id: string | number) {
-  return apiFetch(`/products/${id}`);
+  return apiFetch(`/product/${encodeURIComponent(String(id))}`);
+}
+
+export function productPublicRef(product: { uid?: string | null; id: string | number }) {
+  return product.uid || String(product.id);
 }
 
 export async function getMyOrdersApi() {

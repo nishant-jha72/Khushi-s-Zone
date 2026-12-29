@@ -117,7 +117,7 @@ export const VerticalAdManagement: React.FC<VerticalAdManagementProps> = ({
       if (!picked) return { ...prev, productId: productIdStr };
 
       const anyPicked = picked as any;
-      const slugOrId = anyPicked.slug || picked.id;
+      const slugOrId = anyPicked.uid || anyPicked.slug || picked.id;
       return {
         ...prev,
         productId: String(picked.id),

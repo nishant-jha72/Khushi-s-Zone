@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Heart, ShoppingBag, Check } from "lucide-react";
-import type { Product } from "../../services/api";
+import { productPublicRef, type Product } from "../../services/api";
 
 interface ProductCardProps {
   product: Product;
@@ -22,10 +22,11 @@ export default function ProductCard({
   const [added, setAdded] = useState(false);
 
   const handleCardClick = () => {
+    const ref = productPublicRef(product);
     if (onSelectProduct) {
-      onSelectProduct(product.id);
+      onSelectProduct(ref);
     } else {
-      navigate(`/product/${product.id}`);
+      navigate(`/product/${ref}`);
     }
   };
 

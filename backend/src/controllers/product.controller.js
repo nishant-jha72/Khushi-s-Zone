@@ -10,7 +10,7 @@ const cloudinaryService = require("../services/cloudinary.service");
 // Cache key patterns
 const PRODUCT_LIST_PATTERN = "products:list:*";
 
-async function invalidateProductCaches(productId) {
+async function invalidateProductCaches(productId, knownUid) {
   try {
     // Invalidate all product list/filter/pagination combinations
     const listKeys = await redisClient.keys(PRODUCT_LIST_PATTERN);
@@ -22,6 +22,15 @@ async function invalidateProductCaches(productId) {
         `products:detail:${productId}`,
         `products:variants:${productId}`,
       );
+      let uid = knownUid;
+      if (!uid) {
+        try {
+          uid = await itemModel.getItemUid(productId);
+        } catch (lookupError) {
+          console.error("Product UID cache lookup failed:", lookupError.message);
+        }
+      }
+      if (uid) keysToDelete.push(`products:detail:${uid}`);
     }
 
     if (keysToDelete.length > 0) {
@@ -94,6 +103,7 @@ async function listProducts(req, res) {
         // 6. Transform database records
         const products = result.items.map((item) => ({
           id: String(item.id),
+          uid: item.uid ? String(item.uid) : null,
           itemId: item.id,
           name: item.name,
           category: item.category?.slug || "dresses",
@@ -142,23 +152,23 @@ async function listProducts(req, res) {
 }
 
 /**
- * GET /api/products/:id
- * Get product details.
+ * GET /api/products/:id and GET /api/product/:uid
+ * Get product details by public UID, with legacy numeric ids still accepted.
  */
 async function getProduct(req, res) {
   try {
-    const numericId = parseInt(req.params.id, 10);
+    const ref = String(req.params.uid || req.params.id || "").trim();
 
-    if (!Number.isInteger(numericId) || numericId <= 0) {
-      return res.status(400).json({
+    if (!ref) {
+      return res.status(404).json({
         success: false,
-        message: "Invalid product ID",
+        message: "Product not found",
       });
     }
 
     const product = await getCachedData(
-      `products:detail:${numericId}`,
-      () => itemModel.getItemById(numericId),
+      `products:detail:${ref}`,
+      () => itemModel.getItemByRef(ref),
       120,
     );
 
@@ -327,9 +337,10 @@ async function deleteProduct(req, res) {
       });
     }
 
+    const uid = await itemModel.getItemUid(numericId);
     const mediaList = await itemModel.deleteItem(numericId);
 
-    await invalidateProductCaches(numericId);
+    await invalidateProductCaches(numericId, uid);
 
     for (const media of mediaList) {
       try {

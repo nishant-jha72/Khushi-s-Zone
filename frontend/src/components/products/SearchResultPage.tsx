@@ -144,7 +144,7 @@ export default function SearchResultPage({
               return (
                 <div
                   key={product.id}
-                  onClick={() => handleProductClick(product.id)}
+                  onClick={() => handleProductClick(product.uid || product.id)}
                   className="group bg-[#FAF7F2] rounded-2xl overflow-hidden border border-[#EDE5D5] hover:border-[#D9CEB9] transition-all duration-300 flex flex-col cursor-pointer shadow-sm hover:shadow-md relative"
                 >
                   {/* Badge */}
