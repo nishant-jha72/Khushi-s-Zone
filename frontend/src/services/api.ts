@@ -21,6 +21,33 @@ export interface Product {
   type?: string;
 }
 
+export class ApiError extends Error {
+  status: number;
+  payload: unknown;
+
+  constructor(message: string, status: number, payload: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.payload = payload;
+  }
+}
+
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof ApiError;
+}
+
+export function isNotFoundError(error: unknown): boolean {
+  return isApiError(error) && error.status === 404;
+}
+
+export function isNetworkError(error: unknown): boolean {
+  if (error instanceof TypeError) return true;
+  return (
+    error instanceof Error && /failed to fetch|network/i.test(error.message)
+  );
+}
+
 let accessToken: string | null = localStorage.getItem("kz_access_token");
 let refreshToken: string | null = localStorage.getItem("kz_refresh_token");
 
@@ -78,8 +105,10 @@ export async function apiFetch(
 
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(
+    throw new ApiError(
       data.message || `Request failed with status ${response.status}`,
+      response.status,
+      data,
     );
   }
   return data;
@@ -460,4 +489,89 @@ export async function getVerticalAdsApi(): Promise<{
   intervalMs: number;
 }> {
   return apiFetch("/vertical-ads");
+}
+
+// ─── Popular Creators ─────────────────────────────────────────────────────────
+export interface Creator {
+  uid: string;
+  name: string;
+  handle?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
+  platform?: string | null;
+}
+
+export interface CreatorProfile extends Creator {
+  id: string;
+  dressCount: number;
+  itemCount?: number;
+  featuredProduct?: {
+    uid: string;
+    name: string;
+    image: string;
+    price: number;
+  } | null;
+}
+
+export interface CreatorDressProduct extends Product {
+  creator?: Creator;
+}
+
+export interface Pagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface CreatorDressesResponse {
+  success: boolean;
+  creator: CreatorProfile;
+  pagination: Pagination;
+  products: CreatorDressProduct[];
+}
+
+export interface CreatorDressCatalogResponse {
+  success: boolean;
+  pagination: Pagination;
+  products: CreatorDressProduct[];
+}
+
+export async function getCreatorsApi() {
+  return fetchWithLocalCache(
+    "creators",
+    () => apiFetch("/creators"),
+    5 * 60 * 1000,
+  );
+}
+
+export async function getCreatorDressCatalogApi(
+  page: number = 1,
+  limit: number = 100,
+): Promise<CreatorDressCatalogResponse> {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  return apiFetch(`/creators/dresses?${params.toString()}`);
+}
+
+export async function getCreatorDressesApi(
+  uid: string,
+  page: number = 1,
+  limit: number = 24,
+): Promise<CreatorDressesResponse> {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  return apiFetch(`/creators/${encodeURIComponent(uid)}/dresses?${params.toString()}`);
+}
+
+export async function getCreatorApi(
+  uid: string,
+): Promise<{ success: boolean; creator: CreatorProfile }> {
+  return apiFetch(`/creators/${encodeURIComponent(uid)}`);
 }

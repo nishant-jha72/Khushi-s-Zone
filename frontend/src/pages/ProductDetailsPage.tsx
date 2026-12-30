@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { getProductDetailApi } from "../services/api";
+import { getProductDetailApi, isNotFoundError } from "../services/api";
 import {
   Heart,
   ShoppingBag,
@@ -17,6 +17,7 @@ import {
   Play,
 } from "lucide-react";
 import { useLayout } from "../components/layout/useLayout";
+import ProductErrorPage from "../components/products/ProductErrorPage";
 
 interface ProductDetailsPageProps {
   productId?: string | number;
@@ -97,6 +98,8 @@ export default function ProductDetailsPage({
 
   const [product, setProduct] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadNonce, setLoadNonce] = useState(0);
   const [imageIndex, setImageIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>("");
@@ -149,12 +152,14 @@ export default function ProductDetailsPage({
   useEffect(() => {
     if (!routeRef) {
       setProduct(null);
+      setLoadError(null);
       setLoading(false);
       return;
     }
     const fetchDetail = async () => {
       setLoading(true);
       setProduct(null);
+      setLoadError(null);
       try {
         const res = await getProductDetailApi(routeRef);
         if (res.success && res.product) {
@@ -172,16 +177,24 @@ export default function ProductDetailsPage({
           if (p.uid && routeRef !== String(p.uid)) {
             navigate(`/product/${p.uid}`, { replace: true });
           }
+        } else {
+          setProduct(null);
         }
       } catch (err) {
-        console.error("Failed to load product details:", err);
-        setProduct(null);
+        if (isNotFoundError(err)) {
+          setProduct(null);
+          setLoadError(null);
+        } else {
+          setLoadError(
+            err instanceof Error ? err.message : "Failed to load product details.",
+          );
+        }
       } finally {
         setLoading(false);
       }
     };
     fetchDetail();
-  }, [routeRef, navigate]);
+  }, [routeRef, loadNonce, navigate]);
 
   const handleBack = () => {
     if (onBack) {
@@ -199,6 +212,23 @@ export default function ProductDetailsPage({
           Fetching product details from database...
         </p>
       </div>
+    );
+  }
+
+  if (loadError) {
+    const network = /failed to fetch|network|load failed/i.test(loadError);
+    return (
+      <ProductErrorPage
+        message={
+          network
+            ? "We couldn't reach our product catalog right now. Check your connection and try again — your wishlist and saved pieces are still safe."
+            : "Something went wrong while loading this product. Our team has been notified, and you're welcome to try again."
+        }
+        onRetry={() => {
+          setLoadError(null);
+          setLoadNonce((value) => value + 1);
+        }}
+      />
     );
   }
 

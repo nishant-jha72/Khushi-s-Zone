@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
 import { Search, Heart, ShoppingBag, ArrowLeft } from "lucide-react";
-import { getProductsApi, type Product } from "../../services/api";
+import { getProductsApi, isNotFoundError, type Product } from "../../services/api";
+import ProductErrorPage from "../products/ProductErrorPage";
 import { useAuth } from "../../context/AuthContext";
 import { useLayout } from "../../components/layout/useLayout";
 
@@ -21,25 +22,48 @@ export default function SearchResultPage({
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setProductsLoading] = useState(true);
   const [totalCount, setTotalCount] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  const handleRetry = () => {
+    setLoadError(null);
+    setRetryNonce((value) => value + 1);
+  };
 
   useEffect(() => {
     const fetchSearchResults = async () => {
       setProductsLoading(true);
+      setLoadError(null);
       try {
         const res = await getProductsApi(undefined, query);
         if (res.success && res.products) {
           setProducts(res.products);
           setTotalCount(res.total ?? res.products.length);
+        } else if (res.success) {
+          setProducts([]);
+          setTotalCount(0);
+        } else {
+          setProducts([]);
+          setLoadError(res.message || "Failed to load search results.");
         }
       } catch (err) {
-        console.error("Failed to fetch search results:", err);
+        if (isNotFoundError(err)) {
+          setProducts([]);
+          setTotalCount(0);
+          setLoadError(null);
+        } else {
+          setProducts([]);
+          setLoadError(
+            err instanceof Error ? err.message : "Failed to load search results.",
+          );
+        }
       } finally {
         setProductsLoading(false);
       }
     };
 
     fetchSearchResults();
-  }, [query]);
+  }, [query, retryNonce]);
 
   const requireAuth = (action: () => void) => {
     if (!isAuthenticated) {
@@ -116,6 +140,11 @@ export default function SearchResultPage({
           <div className="py-24 text-center text-xs text-[#8C7A6B] font-medium tracking-wider uppercase">
             Loading search results...
           </div>
+        ) : loadError ? (
+          <ProductErrorPage
+            message="Something went wrong while searching our collection. Try again, or return home and browse the latest arrivals."
+            onRetry={handleRetry}
+          />
         ) : products.length === 0 ? (
           <div className="bg-[#FAF7F2] rounded-2xl p-12 text-center border border-[#EDE5D5] max-w-lg mx-auto shadow-sm">
             <Search className="w-12 h-12 text-[#8C7A6B] mx-auto mb-4 stroke-[1.5]" />

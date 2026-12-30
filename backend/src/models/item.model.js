@@ -273,28 +273,310 @@ async function getItemById(id) {
 const PRODUCT_UID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/**
- * Resolve a public route value to an internal item id.
- * Accepts the legacy positive integer id or the product UID.
- */
-async function resolveItemId(ref) {
-  const value = String(ref ?? "").trim();
-  if (!value || value.length > 80) return null;
+const CREATOR_UID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-  if (/^\d+$/.test(value)) {
-    const numericId = Number.parseInt(value, 10);
-    if (!Number.isSafeInteger(numericId) || numericId <= 0) return null;
-    const res = await query("SELECT id FROM items WHERE id = $1", [numericId]);
-    return res.rows[0]?.id ?? null;
-  }
+const CREATOR_FEATURED_SQL = `
+  LEFT JOIN LATERAL (
+    SELECT i2.uid AS featured_uid, i2.image_url, i2.name, i2.price
+    FROM product_creator_content pcc2
+    JOIN items i2 ON i2.id = pcc2.item_id AND i2.is_active
+    LEFT JOIN categories cat2 ON i2.category_id = cat2.id
+    WHERE pcc2.creator_id = c.id
+      AND pcc2.is_active
+      AND cat2.slug = 'dresses'
+    ORDER BY pcc2.sort_order ASC, i2.id ASC
+    LIMIT 1
+  ) featured ON TRUE
+`;
 
-  if (!PRODUCT_UID_PATTERN.test(value)) return null;
-  const res = await query("SELECT id FROM items WHERE uid = $1::uuid", [value]);
-  return res.rows[0]?.id ?? null;
+function serializeCreatorRow(row) {
+  return {
+    id: String(row.id),
+    uid: row.uid,
+    name: row.name,
+    handle: row.handle || null,
+    bio: row.bio || null,
+    avatarUrl: row.avatar_url || null,
+    platform: row.platform || null,
+    dressCount: Number(row.dress_count || 0),
+    itemCount: Number(row.item_count || 0),
+    featuredProduct: row.featured_image
+      ? {
+          uid: row.featured_uid,
+          name: row.featured_name,
+          image: row.featured_image,
+          price: parseFloat(row.featured_price),
+        }
+      : null,
+  };
 }
 
+async function getCreatorByUid(uid) {
+  const value = String(uid || "").trim();
+  if (!CREATOR_UID_PATTERN.test(value)) return null;
+
+  const result = await query(
+    `SELECT c.id,
+            c.uid,
+            c.name,
+            c.handle,
+            c.bio,
+            c.avatar_url,
+            c.platform,
+            COUNT(DISTINCT i.id) FILTER (
+              WHERE i.is_active AND cat.slug = 'dresses'
+            ) AS dress_count,
+            COUNT(DISTINCT i.id) FILTER (WHERE i.is_active) AS item_count,
+            featured.featured_uid,
+            featured.image_url AS featured_image,
+            featured.name AS featured_name,
+            featured.price AS featured_price
+     FROM creators c
+     LEFT JOIN product_creator_content pcc
+       ON pcc.creator_id = c.id AND pcc.is_active
+     LEFT JOIN items i
+       ON i.id = pcc.item_id AND i.is_active
+     LEFT JOIN categories cat
+       ON i.category_id = cat.id
+     ${CREATOR_FEATURED_SQL}
+     WHERE c.uid = $1::uuid AND c.is_active = TRUE
+     GROUP BY c.id, featured.featured_uid, featured.image_url, featured.name, featured.price`,
+    [value],
+  );
+
+  return result.rows[0] || null;
+}
+
+async function listCreators() {
+  const result = await query(
+    `SELECT c.id,
+            c.uid,
+            c.name,
+            c.handle,
+            c.bio,
+            c.avatar_url,
+            c.platform,
+            COUNT(DISTINCT i.id) FILTER (
+              WHERE i.is_active AND cat.slug = 'dresses'
+            ) AS dress_count,
+            COUNT(DISTINCT i.id) FILTER (WHERE i.is_active) AS item_count,
+            featured.featured_uid,
+            featured.image_url AS featured_image,
+            featured.name AS featured_name,
+            featured.price AS featured_price
+     FROM creators c
+     LEFT JOIN product_creator_content pcc
+       ON pcc.creator_id = c.id AND pcc.is_active
+     LEFT JOIN items i
+       ON i.id = pcc.item_id AND i.is_active
+     LEFT JOIN categories cat
+       ON i.category_id = cat.id
+     ${CREATOR_FEATURED_SQL}
+     WHERE c.is_active = TRUE
+     GROUP BY c.id, featured.featured_uid, featured.image_url, featured.name, featured.price
+     ORDER BY dress_count DESC, c.name ASC`,
+  );
+
+  return result.rows.map(serializeCreatorRow);
+}
+
+async function listCreatorDressCatalog(page = 1, limit = 100, creatorUid = null) {
+  const offset = (page - 1) * limit;
+  const params = [];
+  let whereClause = `WHERE c.is_active = TRUE AND cat.slug = 'dresses'`;
+
+  if (creatorUid) {
+    if (!CREATOR_UID_PATTERN.test(String(creatorUid))) {
+      return { total: 0, page, limit, totalPages: 0, items: [] };
+    }
+    params.push(creatorUid);
+    whereClause += ` AND c.uid = $${params.length}::uuid`;
+  }
+
+  params.push(limit, offset);
+
+  const dataSql = `
+    SELECT
+      c.uid AS creator_uid,
+      c.name AS creator_name,
+      c.handle AS creator_handle,
+      c.bio AS creator_bio,
+      c.avatar_url AS creator_avatar_url,
+      c.platform AS creator_platform,
+      i.id AS item_id,
+      i.uid,
+      i.name,
+      i.slug,
+      i.description,
+      i.price,
+      i.original_price,
+      i.sizes,
+      i.type,
+      i.image_url,
+      i.rating,
+      i.is_bestseller,
+      i.sku,
+      i.brand,
+      i.brand_name,
+      i.material,
+      cat.id AS category_id,
+      cat.name AS category_name,
+      cat.slug AS category_slug
+    FROM creators c
+    JOIN product_creator_content pcc
+      ON pcc.creator_id = c.id AND pcc.is_active
+    JOIN items i
+      ON i.id = pcc.item_id AND i.is_active
+    LEFT JOIN categories cat
+      ON i.category_id = cat.id
+    ${whereClause}
+    ORDER BY pcc.sort_order ASC, i.id ASC
+    LIMIT $${params.length - 1} OFFSET $${params.length}
+  `;
+
+  const countSql = `
+    SELECT COUNT(*)::int AS total
+    FROM creators c
+    JOIN product_creator_content pcc
+      ON pcc.creator_id = c.id AND pcc.is_active
+    JOIN items i
+      ON i.id = pcc.item_id AND i.is_active
+    LEFT JOIN categories cat
+      ON i.category_id = cat.id
+    ${whereClause}
+  `;
+
+  const [countRes, dataRes] = await Promise.all([
+    query(countSql, params.slice(0, -2)),
+    query(dataSql, params),
+  ]);
+
+  const total = countRes.rows[0]?.total ?? 0;
+
+  return {
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+    items: dataRes.rows.map((row) => ({
+      ...formatCreatorProductRow(row),
+      creator: {
+        uid: row.creator_uid,
+        name: row.creator_name,
+        handle: row.creator_handle,
+        bio: row.creator_bio,
+        avatarUrl: row.creator_avatar_url,
+        platform: row.creator_platform,
+      },
+    })),
+  };
+}
+
+async function listCreatorDresses(creatorId, page = 1, limit = 12) {
+  const offset = (page - 1) * limit;
+
+  const countSql = `
+    SELECT COUNT(*)::int AS total
+    FROM creators c
+    JOIN product_creator_content pcc
+      ON pcc.creator_id = c.id AND pcc.is_active
+    JOIN items i
+      ON i.id = pcc.item_id AND i.is_active
+    LEFT JOIN categories cat
+      ON i.category_id = cat.id
+    WHERE c.id = $1 AND c.is_active = TRUE AND cat.slug = 'dresses'
+  `;
+
+  const dataSql = `
+    SELECT
+      i.id AS item_id,
+      i.uid,
+      i.name,
+      i.slug,
+      i.description,
+      i.price,
+      i.original_price,
+      i.sizes,
+      i.type,
+      i.image_url,
+      i.rating,
+      i.is_bestseller,
+      i.sku,
+      i.brand,
+      i.brand_name,
+      i.material,
+      cat.id AS category_id,
+      cat.name AS category_name,
+      cat.slug AS category_slug
+    FROM creators c
+    JOIN product_creator_content pcc
+      ON pcc.creator_id = c.id AND pcc.is_active
+    JOIN items i
+      ON i.id = pcc.item_id AND i.is_active
+    LEFT JOIN categories cat
+      ON i.category_id = cat.id
+    WHERE c.id = $1 AND c.is_active = TRUE AND cat.slug = 'dresses'
+    ORDER BY pcc.sort_order ASC, i.id ASC
+    LIMIT $2 OFFSET $3
+  `;
+
+  const [countRes, dataRes] = await Promise.all([
+    query(countSql, [creatorId]),
+    query(dataSql, [creatorId, limit, offset]),
+  ]);
+
+  const total = countRes.rows[0]?.total ?? 0;
+
+  return {
+    total,
+    page,
+    limit,
+    totalPages: Math.ceil(total / limit),
+    items: dataRes.rows.map(formatCreatorProductRow),
+  };
+}
+
+function formatCreatorProductRow(row) {
+  return {
+    id: String(row.item_id),
+    uid: row.uid,
+    itemId: row.item_id,
+    name: row.name,
+    slug: row.slug || null,
+    description: row.description,
+    price: parseFloat(row.price),
+    originalPrice: row.original_price ? parseFloat(row.original_price) : null,
+    image: row.image_url,
+    rating: parseFloat(row.rating || 4.8),
+    isBestseller: row.is_bestseller || false,
+    badge: row.is_bestseller ? "BESTSELLER" : null,
+    brand: row.brand || null,
+    brandName: row.brand_name || row.brand || null,
+    material: row.material || null,
+    category: row.category_slug,
+    categoryId: row.category_id,
+    categoryName: row.category_name,
+    sizes: row.sizes || [],
+    type: row.type,
+  };
+}
+
+/**
+ * Resolve a public route value to an internal item id.
+ * Accepts the product UID only (see getItemByRef).
+ */
+
+/**
+ * Public product lookups accept opaque UIDs only. Numeric ids are internal
+ * identifiers used by authenticated admin/cart/order flows and are never
+ * accepted on public product routes.
+ */
 async function getItemByRef(ref) {
-  const id = await resolveItemId(ref);
+  const value = String(ref ?? "").trim();
+  if (!PRODUCT_UID_PATTERN.test(value)) return null;
+  const res = await query("SELECT id FROM items WHERE uid = $1::uuid", [value]);
+  const id = res.rows[0]?.id ?? null;
   if (!id) return null;
   return getItemById(id);
 }
@@ -722,6 +1004,10 @@ module.exports = {
   getItemByRef,
   getItemUid,
   getCreatorContent,
+  getCreatorByUid,
+  listCreators,
+  listCreatorDressCatalog,
+  listCreatorDresses,
   createItem,
   updateItem,
   setItemActive,

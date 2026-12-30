@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import MemberCatalogSections from "./MemberCatalogSections";
+import PopularCreatorsTeaser from "../../components/popularCreators/PopularCreatorsTeaser";
 import type { Product } from "../../services/api";
 
 interface MemberHomeViewProps {
@@ -99,6 +100,7 @@ export default function MemberHomeView({
         onAddToCart={onAddToCart}
         onSelectProduct={onSelectProduct}
       />
+      <PopularCreatorsTeaser />
     </div>
   );
 }

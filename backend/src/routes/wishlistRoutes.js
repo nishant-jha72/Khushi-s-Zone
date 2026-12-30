@@ -12,7 +12,7 @@ router.get("/", authenticateToken, async (req, res) => {
   try {
     const wishlistRes = await query(
       `SELECT wi.id as wishlist_id, wi.created_at,
-              i.id as item_id, i.name, i.price, i.original_price, i.image_url, i.type, c.slug as category
+              i.id as item_id, i.uid, i.name, i.price, i.original_price, i.image_url, i.type, c.slug as category
        FROM wishlist_items wi
        JOIN items i ON wi.item_id = i.id
        LEFT JOIN categories c ON i.category_id = c.id
@@ -23,6 +23,7 @@ router.get("/", authenticateToken, async (req, res) => {
 
     const products = wishlistRes.rows.map((row) => ({
       id: row.item_id.toString(),
+      uid: row.uid ? String(row.uid) : null,
       itemId: row.item_id,
       wishlistId: row.wishlist_id,
       name: row.name,
@@ -53,11 +54,18 @@ router.post("/toggle", authenticateToken, async (req, res) => {
   try {
     const { itemId } = req.body;
 
-    if (!itemId) {
-      return res.status(400).json({ success: false, message: "Item ID is required" });
+    const parsedItemId = Number.parseInt(itemId, 10);
+    if (!Number.isSafeInteger(parsedItemId) || parsedItemId <= 0) {
+      return res.status(400).json({ success: false, message: "A valid product ID is required" });
     }
 
-    const parsedItemId = parseInt(itemId, 10);
+    const itemRes = await query(
+      "SELECT id FROM items WHERE id = $1 AND is_active = TRUE",
+      [parsedItemId]
+    );
+    if (itemRes.rows.length === 0) {
+      return res.status(404).json({ success: false, message: "Product not found" });
+    }
 
     const checkRes = await query(
       "SELECT id FROM wishlist_items WHERE user_id = $1 AND item_id = $2",

@@ -8,7 +8,8 @@ import {
 
 import ProductCard from "../components/products/ProductCard";
 import { useAuth } from "../context/AuthContext";
-import { getProductsApi, type Product } from "../services/api";
+import { getProductsApi, isNotFoundError, type Product } from "../services/api";
+import ProductErrorPage from "../components/products/ProductErrorPage";
 import type { LayoutContextType } from "../components/layout/useLayout";
 
 import { SlidersHorizontal, ArrowLeft, Search, X } from "lucide-react";
@@ -29,6 +30,8 @@ export default function CategoryPage() {
   // Component state
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   const [search, setSearch] = useState(searchQuery || "");
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
@@ -90,19 +93,36 @@ export default function CategoryPage() {
 
         if (res.success && res.products) {
           setProducts(res.products);
+          setLoadError(null);
+        } else if (res.success) {
+          setProducts([]);
+          setLoadError(null);
         } else {
           setProducts([]);
+          setLoadError(res.message || "Failed to load products.");
         }
       } catch (err) {
-        console.error("Failed to load category products:", err);
-        setProducts([]);
+        if (isNotFoundError(err)) {
+          setProducts([]);
+          setLoadError(null);
+        } else {
+          setProducts([]);
+          setLoadError(
+            err instanceof Error ? err.message : "Failed to load products.",
+          );
+        }
       } finally {
         setLoading(false);
       }
     };
 
     fetchCategoryProducts();
-  }, [currentSlug, search]);
+  }, [currentSlug, search, retryNonce]);
+
+  const handleRetry = () => {
+    setLoadError(null);
+    setRetryNonce((value) => value + 1);
+  };
 
   // Filter and sort products
   const filteredAndSortedProducts = useMemo(() => {
@@ -243,6 +263,11 @@ export default function CategoryPage() {
               Fetching catalog for {categoryTitle}...
             </p>
           </div>
+        ) : loadError ? (
+          <ProductErrorPage
+            message="Something went wrong while fetching this collection. You can try again, or return home and browse a different category."
+            onRetry={handleRetry}
+          />
         ) : filteredAndSortedProducts.length === 0 ? (
           <div className="bg-white rounded-2xl p-16 border border-[#EDE5D5] text-center max-w-md mx-auto space-y-4 shadow-xs">
             <div className="text-4xl">🛍️</div>

@@ -42,7 +42,7 @@ export default function PaymentFailedPage() {
         // Recover gracefully if webhook captured payment while user landed here
         if (res.paymentStatus === "CAPTURED") {
           await fetchCartAndWishlist();
-          navigate(`/order-confirmation/${res.orderId}`, { replace: true });
+          navigate(`/order-confirmation/${res.orderNumber}`, { replace: true });
           return;
         }
         setPaymentInfo(res);
@@ -72,7 +72,7 @@ export default function PaymentFailedPage() {
 
       if (retryRes.alreadyPaid) {
         await fetchCartAndWishlist();
-        navigate(`/order-confirmation/${retryRes.internalOrderId}`, { replace: true });
+        navigate(`/order-confirmation/${retryRes.orderNumber}`, { replace: true });
         return;
       }
 
@@ -103,10 +103,10 @@ export default function PaymentFailedPage() {
             if (verifyRes.verified) {
               await fetchCartAndWishlist();
             }
-            navigate(`/order-confirmation/${retryRes.internalOrderId}`, { replace: true });
+            navigate(`/order-confirmation/${retryRes.orderNumber}`, { replace: true });
           } catch (verifyErr: any) {
             // Network drop during verification: route to confirmation page which reconciles
-            navigate(`/order-confirmation/${retryRes.internalOrderId}`, { replace: true });
+            navigate(`/order-confirmation/${retryRes.orderNumber}`, { replace: true });
           } finally {
             setRetrying(false);
             setStatusMessage("");

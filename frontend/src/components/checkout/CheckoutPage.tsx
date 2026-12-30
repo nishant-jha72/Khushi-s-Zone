@@ -65,7 +65,7 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<SelectedPaymentMethod>("RAZORPAY");
   const [paymentState, setPaymentState] = useState<PaymentUIState>("idle");
   const [orderError, setOrderError] = useState("");
-  const [pendingOrderId, setPendingOrderId] = useState<number | null>(null);
+  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const submitLockRef = useRef(false);
   const paymentCompletedRef = useRef(false);
@@ -263,7 +263,7 @@ export default function CheckoutPage() {
         });
         setPaymentState("success");
         setOrderSuccess(true);
-        const createdOrderId = res?.orderId || res?.orderNumber;
+        const createdOrderId = res?.orderNumber || res?.orderId;
         if (createdOrderId) {
           navigate(`/order-confirmation/${createdOrderId}`, { replace: true });
         } else {
@@ -291,7 +291,8 @@ export default function CheckoutPage() {
       });
 
       const internalOrderId = createRes.internalOrderId;
-      setPendingOrderId(internalOrderId);
+      const confirmationRef = createRes.orderNumber || String(internalOrderId);
+      setPendingOrderId(confirmationRef);
       setPaymentState("opening_checkout");
 
       await openRazorpayCheckout({
@@ -318,11 +319,11 @@ export default function CheckoutPage() {
               setPaymentState("success");
               setOrderSuccess(true);
               await fetchCartAndWishlist();
-              navigate(`/order-confirmation/${internalOrderId}`, { replace: true });
+              navigate(`/order-confirmation/${confirmationRef}`, { replace: true });
             } else {
               // Payment authorized / verification pending — never mark as failed
               setPaymentState("pending_verification");
-              navigate(`/order-confirmation/${internalOrderId}`, { replace: true });
+              navigate(`/order-confirmation/${confirmationRef}`, { replace: true });
             }
           } catch (verifyErr: any) {
             // If Razorpay succeeded but verification request failed (e.g., network drop),
@@ -335,11 +336,11 @@ export default function CheckoutPage() {
               setOrderError(
                 "Your payment was submitted, and we are confirming it with Razorpay. Check your order status below."
               );
-              navigate(`/order-confirmation/${internalOrderId}`, { replace: true });
+              navigate(`/order-confirmation/${confirmationRef}`, { replace: true });
             } else {
               setPaymentState("failed");
               setOrderError(verifyErr.message || "Payment verification failed.");
-              navigate(`/payment-failed/${internalOrderId}`, {
+              navigate(`/payment-failed/${confirmationRef}`, {
                 replace: true,
                 state: { reason: verifyErr.message || "Payment verification failed." },
               });
@@ -373,7 +374,7 @@ export default function CheckoutPage() {
             submitLockRef.current = false;
           }
 
-          navigate(`/payment-failed/${internalOrderId}`, {
+          navigate(`/payment-failed/${confirmationRef}`, {
             state: { reason, cancelled: false },
           });
         },

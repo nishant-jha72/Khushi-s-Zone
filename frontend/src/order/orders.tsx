@@ -485,7 +485,7 @@ export default function OrdersPage() {
                             (order.status || order.order_status || "").toLowerCase()
                           ) && (
                             <Link
-                              to={`/payment-failed/${order.id}`}
+                              to={`/payment-failed/${orderId}`}
                               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-red-600 text-white rounded-full text-[11px] font-bold hover:bg-red-700 transition shadow-xs cursor-pointer"
                             >
                               <span>Pay Now</span>
@@ -493,7 +493,7 @@ export default function OrdersPage() {
                           )}
 
                         <Link
-                          to={`/order-confirmation/${order.id}`}
+                          to={`/order-confirmation/${orderId}`}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#EDE5D5] text-[#4A2925] rounded-full text-[11px] font-bold hover:border-[#4A2925] transition cursor-pointer"
                         >
                           <span>Details</span>

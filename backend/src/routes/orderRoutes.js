@@ -309,14 +309,18 @@ router.get("/:orderId", authenticateToken, async (req, res) => {
  */
 router.get("/:orderId/tracking", authenticateToken, async (req, res) => {
   try {
-    const orderRes = await query(`SELECT * FROM orders WHERE id = $1`, [
-      req.params.orderId,
-    ]);
+    const rawId = String(req.params.orderId || "").trim();
+    const isNumeric = /^\d+$/.test(rawId);
+
+    const orderRes = await query(
+      `SELECT o.*
+       FROM orders o
+       WHERE ${isNumeric ? "o.id = $1" : "UPPER(o.order_number) = UPPER($1)"}`,
+      [isNumeric ? parseInt(rawId, 10) : rawId]
+    );
 
     if (orderRes.rows.length === 0) {
-      return res
-        .status(404)
-        .json({ success: false, message: "Order not found" });
+      return res.status(404).json({ success: false, message: "Order not found" });
     }
 
     const order = orderRes.rows[0];

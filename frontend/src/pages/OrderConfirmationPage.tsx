@@ -221,8 +221,8 @@ export default function OrderConfirmationPage() {
               </button>
               {paymentInfo.canRetry && (
                 <button
-                  onClick={() => navigate(`/payment-failed/${paymentInfo.orderId}`)}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#4A2925] text-white rounded-full text-xs font-bold uppercase tracking-wider hover:bg-[#3D211E] transition cursor-pointer"
+onClick={() => navigate(`/payment-failed/${paymentInfo.orderNumber}`)}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#4A2925] text-white rounded-full text-xs font-bold uppercase tracking-wider hover:bg-[#3D211E] transition cursor-pointer"
                 >
                   Retry Payment <ArrowRight className="w-3.5 h-3.5" />
                 </button>

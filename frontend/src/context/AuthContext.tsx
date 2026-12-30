@@ -8,6 +8,7 @@ import {
   logoutApi,
   getCartApi,
   addToCartApi,
+  updateCartItemApi,
   removeFromCartApi,
   getWishlistApi,
   toggleWishlistApi,
@@ -62,6 +63,7 @@ interface AuthContextType {
     quantity?: number,
     size?: string,
   ) => Promise<void>;
+  updateCartItem: (cartItemId: number, quantity: number) => Promise<void>;
   removeFromCart: (cartItemId: number) => Promise<void>;
   toggleWishlist: (productId: string | number) => Promise<void>;
   fetchCartAndWishlist: () => Promise<void>;
@@ -194,6 +196,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     await fetchCartAndWishlist();
   };
 
+  const updateCartItem = async (cartItemId: number, quantity: number) => {
+    if (!user) {
+      throw new Error("Please sign in to manage your bag.");
+    }
+    await updateCartItemApi(cartItemId, quantity);
+    await fetchCartAndWishlist();
+  };
+
   const removeFromCart = async (cartItemId: number) => {
     if (!user) return;
     await removeFromCartApi(cartItemId);
@@ -256,6 +266,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         logout,
         updateProfile,
         addToCart,
+        updateCartItem,
         removeFromCart,
         toggleWishlist,
         fetchCartAndWishlist,
