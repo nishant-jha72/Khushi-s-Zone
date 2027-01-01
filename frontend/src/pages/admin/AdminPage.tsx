@@ -8,6 +8,7 @@ import {
 } from "../../services/adminApi";
 import { ProductTable, type ProductItem } from "../../components/admin/ProductTable";
 import { AddEditProductForm } from "../../components/admin/AddEditProductForm";
+import AdminCreatorDashboard from "../../components/admin/AdminCreatorDashboard";
 import { CategoryManagement } from "../../components/admin/CategoryManagement";
 import { PromoManagement } from "../../components/admin/PromoManagement";
 import { OrdersManagement } from "../../components/admin/OrdersManagement";
@@ -16,6 +17,7 @@ import { VerticalAdManagement } from "../../components/admin/VerticalAdManagemen
 type AdminTab =
   | "products"
   | "add_product"
+  | "creators"
   | "categories"
   | "promos"
   | "orders"
@@ -24,6 +26,7 @@ type AdminTab =
 const VALID_TABS: AdminTab[] = [
   "products",
   "add_product",
+  "creators",
   "categories",
   "promos",
   "orders",
@@ -38,6 +41,10 @@ const TAB_META: Record<AdminTab, { title: string; subtitle: string }> = {
   add_product: {
     title: "Add New Product",
     subtitle: "Publish a new piece or update existing product details and media.",
+  },
+  creators: {
+    title: "Popular Creators",
+    subtitle: "Manage creator profiles, visibility, display order, and the dresses featured in the public section.",
   },
   categories: {
     title: "Categories",
@@ -172,6 +179,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToHome }) => {
   const navItems: Array<{ id: AdminTab; label: string; badge?: number }> = [
     { id: "products", label: "All Products", badge: products.length },
     { id: "add_product", label: "Add New Product" },
+    { id: "creators", label: "Popular Creators" },
     { id: "categories", label: "Categories" },
     { id: "promos", label: "Promo Codes" },
     { id: "orders", label: "Orders & Payments" },
@@ -330,6 +338,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onBackToHome }) => {
                 setActiveTab("products");
               }}
             />
+          ) : activeTab === "creators" ? (
+            <AdminCreatorDashboard />
           ) : activeTab === "categories" ? (
             <CategoryManagement />
           ) : activeTab === "promos" ? (

@@ -299,6 +299,7 @@ function serializeCreatorRow(row) {
     bio: row.bio || null,
     avatarUrl: row.avatar_url || null,
     platform: row.platform || null,
+    sortOrder: Number(row.sort_order || 0),
     dressCount: Number(row.dress_count || 0),
     itemCount: Number(row.item_count || 0),
     featuredProduct: row.featured_image
@@ -357,6 +358,7 @@ async function listCreators() {
             c.bio,
             c.avatar_url,
             c.platform,
+            c.sort_order,
             COUNT(DISTINCT i.id) FILTER (
               WHERE i.is_active AND cat.slug = 'dresses'
             ) AS dress_count,
@@ -375,7 +377,7 @@ async function listCreators() {
      ${CREATOR_FEATURED_SQL}
      WHERE c.is_active = TRUE
      GROUP BY c.id, featured.featured_uid, featured.image_url, featured.name, featured.price
-     ORDER BY dress_count DESC, c.name ASC`,
+     ORDER BY c.sort_order ASC, dress_count DESC, c.name ASC`,
   );
 
   return result.rows.map(serializeCreatorRow);

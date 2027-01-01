@@ -49,10 +49,22 @@ async function uploadMedia(file, productId) {
   };
 }
 
+async function uploadCreatorAvatar(file) {
+  const result = await uploadStream(file.buffer, {
+    folder: "creators",
+    resource_type: "image",
+  });
+
+  return {
+    publicId: result.public_id,
+    secureUrl: result.secure_url,
+  };
+}
+
 /**
  * Delete single asset from Cloudinary
- * @param {string} publicId - Cloudinary public_id
- * @param {string} mediaType - "image" or "video"
+ * @param {string} publicId
+ * @param {string} mediaType
  * @returns {Promise<Object>}
  */
 async function deleteMedia(publicId, mediaType = "image") {
@@ -77,6 +89,7 @@ function generateOptimizedUrl(publicId, transformations = {}) {
 
 module.exports = {
   uploadMedia,
+  uploadCreatorAvatar,
   deleteMedia,
   generateOptimizedUrl,
 };

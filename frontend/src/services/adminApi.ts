@@ -217,6 +217,194 @@ export async function deletePromoAdminApi(id: number) {
   });
 }
 
+// ─── Admin Creators ───────────────────────────────────────────────────────────
+
+export interface AdminCreator {
+  id: string;
+  uid: string;
+  name: string;
+  handle: string | null;
+  bio: string | null;
+  avatarUrl: string | null;
+  platform: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  dressCount: number;
+  assignedCount: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface AdminCreatorSummary {
+  uid: string;
+  name: string;
+  handle: string | null;
+  dressCount: number;
+  assignedCount: number;
+  isActive: boolean;
+}
+
+export interface AdminCreatorPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+export interface AdminCreatorListResponse {
+  success: boolean;
+  creators: AdminCreator[];
+  pagination: AdminCreatorPagination;
+}
+
+export interface AdminCreatorPayload {
+  name: string;
+  handle?: string | null;
+  bio?: string | null;
+  avatarUrl?: string | null;
+  platform?: string | null;
+  isActive?: boolean;
+  sortOrder?: number | null;
+}
+
+export interface AdminCreatorDress {
+  uid: string;
+  itemId: string;
+  name: string;
+  price: number;
+  originalPrice: number | null;
+  imageUrl: string | null;
+  isActive: boolean;
+  linkActive: boolean;
+  categoryName: string | null;
+  categorySlug: string | null;
+  sku: string | null;
+  brand: string | null;
+}
+
+export interface AdminCreatorDressesResponse {
+  success: boolean;
+  creator: AdminCreatorSummary;
+  pagination: AdminCreatorPagination;
+  products: AdminCreatorDress[];
+}
+
+export interface AssignableProduct {
+  uid: string;
+  itemId: string;
+  name: string;
+  price: number;
+  originalPrice: number | null;
+  imageUrl: string | null;
+  sku: string | null;
+  brand: string | null;
+  brandName: string | null;
+  categoryName: string | null;
+  categorySlug: string | null;
+}
+
+export interface AssignableDressesResponse {
+  success: boolean;
+  creator: AdminCreatorSummary;
+  pagination: AdminCreatorPagination;
+  products: AssignableProduct[];
+}
+
+export async function getAdminCreatorsApi(options: {
+  q?: string;
+  status?: "all" | "active" | "hidden";
+  page?: number;
+  limit?: number;
+} = {}) {
+  const params = new URLSearchParams();
+  if (options.q) params.set("q", options.q);
+  if (options.status) params.set("status", options.status);
+  params.set("page", String(options.page ?? 1));
+  params.set("limit", String(options.limit ?? 50));
+  return adminFetch(`/admin/creators?${params.toString()}`);
+}
+
+export async function getAdminCreatorApi(uid: string) {
+  return adminFetch(`/admin/creators/${encodeURIComponent(uid)}`);
+}
+
+export async function createAdminCreatorApi(data: AdminCreatorPayload) {
+  return adminFetch("/admin/creators", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateAdminCreatorApi(uid: string, data: AdminCreatorPayload) {
+  return adminFetch(`/admin/creators/${encodeURIComponent(uid)}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function setAdminCreatorStatusApi(uid: string, isActive: boolean) {
+  return adminFetch(`/admin/creators/${encodeURIComponent(uid)}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ isActive }),
+  });
+}
+
+export async function deleteAdminCreatorApi(uid: string) {
+  return adminFetch(`/admin/creators/${encodeURIComponent(uid)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function uploadCreatorAvatarApi(file: File) {
+  const formData = new FormData();
+  formData.append("image", file);
+  return adminFetch("/admin/creators/upload-image", {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export async function getAdminCreatorDressesApi(
+  uid: string,
+  page = 1,
+  limit = 100,
+) {
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  return adminFetch(`/admin/creators/${encodeURIComponent(uid)}/dresses?${params.toString()}`);
+}
+
+export async function getAssignableCreatorDressesApi(
+  uid: string,
+  options: { q?: string; page?: number; limit?: number } = {},
+) {
+  const params = new URLSearchParams();
+  if (options.q) params.set("q", options.q);
+  params.set("page", String(options.page ?? 1));
+  params.set("limit", String(options.limit ?? 50));
+  return adminFetch(
+    `/admin/creators/${encodeURIComponent(uid)}/dresses/assignable?${params.toString()}`,
+  );
+}
+
+export async function assignAdminCreatorDressesApi(uid: string, itemUids: string[]) {
+  return adminFetch(`/admin/creators/${encodeURIComponent(uid)}/dresses`, {
+    method: "POST",
+    body: JSON.stringify({ itemUids }),
+  });
+}
+
+export async function removeAdminCreatorDressApi(uid: string, itemUid: string) {
+  return adminFetch(
+    `/admin/creators/${encodeURIComponent(uid)}/dresses/${encodeURIComponent(itemUid)}`,
+    { method: "DELETE" },
+  );
+}
+
 // ─── Global Lookups & Suppliers (PDF Blueprint) ──────────────────────────────
 
 export async function getColorsApi() {
